@@ -1,12 +1,14 @@
+
 const express = require('express')
 const AppError = require('./utils/AppError')
 const errorHandler = require('./middleware/errorHandler')
+const authRoutes = require('./features/auth/auth.routes')
 
 const app = express()
 
 app.use(express.json())
 
-// app.use('/api/auth', authRoutes)
+app.use('/api/auth', authRoutes)
 // app.use('/api/users', userRoutes)
 // app.use('/api/projects', projectRoutes)
 // app.use('/api/announcements', announcementRoutes)
