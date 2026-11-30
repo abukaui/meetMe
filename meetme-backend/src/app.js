@@ -1,14 +1,16 @@
-
-const express = require('express')
-const AppError = require('./utils/AppError')
-const errorHandler = require('./middleware/errorHandler')
-const authRoutes = require('./features/auth/auth.routes')
+import express from 'express'
+import authRoutes from './features/auth/auth.routes.js'
+import errorHandler from './middleware/errorHandler.js'
+import AppError from './utils/AppError.js'
 
 const app = express()
 
 app.use(express.json())
 
+// Routes
 app.use('/api/auth', authRoutes)
+
+// Commented routes - do not uncomment yet
 // app.use('/api/users', userRoutes)
 // app.use('/api/projects', projectRoutes)
 // app.use('/api/announcements', announcementRoutes)
@@ -17,10 +19,12 @@ app.use('/api/auth', authRoutes)
 // app.use('/api/messages', messageRoutes)
 // app.use('/api/notifications', notificationRoutes)
 
+// 404 handler
 app.use((req, res, next) => {
   next(new AppError(`Route ${req.originalUrl} not found`, 404))
 })
 
+// Global error handler
 app.use(errorHandler)
 
-module.exports = app
+export default app

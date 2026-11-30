@@ -1,11 +1,20 @@
-const bcrypt = require('bcrypt')
-const jwt = require('jsonwebtoken')
-const config = require('../../config/env')
-const AppError = require('../../utils/AppError')
-const authRepo = require('./auth.repo')
+import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
+import config from '../../config/env.js'
+import AppError from '../../utils/AppError.js'
+import authRepo from './auth.repo.js'
 
-const validRoles = ['developer', 'investor', 'general']
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const VALID_ROLES = ['developer', 'investor', 'general']
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const generateToken = (user) => {
+  return jwt.sign(
+    { id: user.id, email: user.email,
+      username: user.username, role: user.role },
+    config.jwtSecret,
+    { expiresIn: config.jwtExpiresIn }
+  )
+}
 
 const register = async (data) => {
   const { full_name, email, username, password, role } = data
@@ -13,15 +22,12 @@ const register = async (data) => {
   if (!full_name || !email || !username || !password || !role) {
     throw new AppError('All fields are required', 400)
   }
-
-  if (!validRoles.includes(role)) {
+  if (!VALID_ROLES.includes(role)) {
     throw new AppError('Invalid role', 400)
   }
-
-  if (!emailRegex.test(email)) {
+  if (!EMAIL_REGEX.test(email)) {
     throw new AppError('Invalid email', 400)
   }
-
   if (password.length < 8) {
     throw new AppError('Password must be at least 8 characters', 400)
   }
@@ -36,27 +42,17 @@ const register = async (data) => {
     throw new AppError('Username already taken', 409)
   }
 
-  const password_hash = await bcrypt.hash(password, 12)
+  const passwordHash = await bcrypt.hash(password, 12)
 
   const user = await authRepo.createUser({
     email,
     username,
-    password_hash,
-    full_name,
+    passwordHash,
+    fullName: full_name,
     role
   })
 
-  const token = jwt.sign(
-    {
-      id: user.id,
-      email: user.email,
-      username: user.username,
-      role: user.role
-    },
-    config.jwtSecret,
-    { expiresIn: config.jwtExpiresIn }
-  )
-
+  const token = generateToken(user)
   return { user, token }
 }
 
@@ -76,28 +72,14 @@ const login = async (data) => {
     throw new AppError('Account is deactivated', 403)
   }
 
-  const isPasswordValid = await bcrypt.compare(password, user.password_hash)
-  if (!isPasswordValid) {
+  const isMatch = await bcrypt.compare(password, user.password_hash)
+  if (!isMatch) {
     throw new AppError('Invalid credentials', 401)
   }
 
-  const token = jwt.sign(
-    {
-      id: user.id,
-      email: user.email,
-      username: user.username,
-      role: user.role
-    },
-    config.jwtSecret,
-    { expiresIn: config.jwtExpiresIn }
-  )
-
-  const { password_hash, is_active, ...safeUser } = user
-
+  const { password_hash, ...safeUser } = user
+  const token = generateToken(safeUser)
   return { user: safeUser, token }
 }
 
-module.exports = {
-  register,
-  login
-}
+export default { register, login }

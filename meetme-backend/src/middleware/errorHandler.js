@@ -1,18 +1,13 @@
 const errorHandler = (err, req, res, next) => {
   if (err.isOperational) {
     return res.status(err.statusCode).json({
-      error: {
-        message: err.message
-      }
+      error: { message: err.message }
     })
   }
-
-  console.error(err)
+  console.error('Unexpected error:', err)
   return res.status(500).json({
-    error: {
-      message: 'Something went wrong'
-    }
+    error: { message: 'Something went wrong' }
   })
 }
 
-module.exports = errorHandler
+export default errorHandler

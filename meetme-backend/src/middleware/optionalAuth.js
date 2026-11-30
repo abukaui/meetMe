@@ -1,5 +1,5 @@
-const jwt = require('jsonwebtoken')
-const config = require('../config/env')
+import jwt from 'jsonwebtoken'
+import config from '../config/env.js'
 
 const optionalAuth = (req, res, next) => {
   const authHeader = req.headers.authorization
@@ -10,18 +10,14 @@ const optionalAuth = (req, res, next) => {
 
   const token = authHeader.split(' ')[1]
 
-  if (!token) {
-    return next()
-  }
-
   try {
     const decoded = jwt.verify(token, config.jwtSecret)
     req.user = decoded
-  } catch (err) {
-    // If token is invalid or expired, proceed as unauthenticated
+  } catch {
+    // invalid token, continue as guest
   }
 
   next()
 }
 
-module.exports = optionalAuth
+export default optionalAuth

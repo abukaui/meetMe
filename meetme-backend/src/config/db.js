@@ -1,5 +1,7 @@
-const { Pool } = require('pg')
-const config = require('./env')
+import pg from 'pg'
+import config from './env.js'
+
+const { Pool } = pg
 
 const pool = new Pool({
   connectionString: config.databaseUrl,
@@ -13,4 +15,4 @@ pool.query('SELECT NOW()')
     process.exit(1)
   })
 
-module.exports = pool
+export default pool

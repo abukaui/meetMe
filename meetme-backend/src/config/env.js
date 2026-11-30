@@ -1,6 +1,7 @@
-require('dotenv').config()
+import dotenv from 'dotenv'
+dotenv.config()
 
-const requiredEnvVars = [
+const required = [
   'PORT',
   'DATABASE_URL',
   'JWT_SECRET',
@@ -10,10 +11,9 @@ const requiredEnvVars = [
   'CLOUDINARY_API_SECRET'
 ]
 
-const missingEnvVars = requiredEnvVars.filter((name) => !process.env[name])
-
-if (missingEnvVars.length > 0) {
-  throw new Error(`Missing required environment variables: ${missingEnvVars.join(', ')}`)
+const missing = required.filter(key => !process.env[key])
+if (missing.length > 0) {
+  throw new Error(`Missing required environment variables: ${missing.join(', ')}`)
 }
 
 const config = {
@@ -24,8 +24,8 @@ const config = {
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,
     apiKey: process.env.CLOUDINARY_API_KEY,
-    apiSecret: process.env.CLOUDINARY_API_SECRET
+    apiSecret: process.env.CLOUDINARY_API_SECRET,
   }
 }
 
-module.exports = config
+export default config
