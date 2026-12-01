@@ -3,6 +3,7 @@ import authRoutes from './features/auth/auth.routes.js'
 import projectRoutes from './features/projects/project.routes.js'
 import announcementRoutes from './features/announcements/announcement.routes.js'
 import feedRoutes from './features/feed/feed.routes.js'
+import interactionRoutes from './features/interactions/interaction.routes.js'
 import errorHandler from './middleware/errorHandler.js'
 import AppError from './utils/AppError.js'
 
@@ -15,10 +16,10 @@ app.use('/api/auth', authRoutes)
 app.use('/api/projects', projectRoutes)
 app.use('/api/announcements', announcementRoutes)
 app.use('/api/feed', feedRoutes)
+app.use('/api/interactions', interactionRoutes)
 
 // Commented routes - do not uncomment yet
 // app.use('/api/users', userRoutes)
-// app.use('/api/interactions', interactionRoutes)
 // app.use('/api/messages', messageRoutes)
 // app.use('/api/notifications', notificationRoutes)
 
