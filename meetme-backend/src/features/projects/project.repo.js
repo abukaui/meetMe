@@ -53,16 +53,14 @@ const updateProject = async (id, data) => {
       values.push(data[key])
       paramIndex++
     }
-
-    if (data.status === 'published') {
-      fields.push(`published_at = CASE 
-        WHEN published_at IS NULL 
-        THEN NOW() 
-        ELSE published_at END`)
-    }
   }
-  fields.push(`updated_at = NOW()`)
-  values.push(id)
+
+  if (data.status === 'published') {
+    updates.push(`published_at = CASE
+      WHEN published_at IS NULL
+      THEN NOW()
+      ELSE published_at END`)
+  }
 
   updates.push('updated_at = NOW()')
 
