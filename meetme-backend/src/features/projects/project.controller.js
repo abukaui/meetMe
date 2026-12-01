@@ -3,7 +3,7 @@ import projectService from './project.service.js'
 
 const createProject = catchAsync(async (req, res, next) => {
   const { title, description, videoUrl,
-          thumbnailUrl, category } = req.body
+    thumbnailUrl, category } = req.body
   const project = await projectService.createProject(
     req.user.id,
     { title, description, videoUrl, thumbnailUrl, category }
@@ -19,8 +19,7 @@ const getProject = catchAsync(async (req, res, next) => {
 })
 
 const updateProject = catchAsync(async (req, res, next) => {
-  const { title, description, thumbnailUrl,
-          category, status } = req.body
+  const { title, description, thumbnailUrl, category, status } = req.body
   const project = await projectService.updateProject(
     req.user.id,
     req.params.id,

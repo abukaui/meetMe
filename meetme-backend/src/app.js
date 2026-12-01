@@ -2,6 +2,7 @@ import express from 'express'
 import authRoutes from './features/auth/auth.routes.js'
 import projectRoutes from './features/projects/project.routes.js'
 import announcementRoutes from './features/announcements/announcement.routes.js'
+import feedRoutes from './features/feed/feed.routes.js'
 import errorHandler from './middleware/errorHandler.js'
 import AppError from './utils/AppError.js'
 
@@ -13,10 +14,10 @@ app.use(express.json())
 app.use('/api/auth', authRoutes)
 app.use('/api/projects', projectRoutes)
 app.use('/api/announcements', announcementRoutes)
+app.use('/api/feed', feedRoutes)
 
 // Commented routes - do not uncomment yet
 // app.use('/api/users', userRoutes)
-// app.use('/api/feed', feedRoutes)
 // app.use('/api/interactions', interactionRoutes)
 // app.use('/api/messages', messageRoutes)
 // app.use('/api/notifications', notificationRoutes)
