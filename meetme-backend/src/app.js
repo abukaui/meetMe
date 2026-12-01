@@ -6,6 +6,7 @@ import feedRoutes from './features/feed/feed.routes.js'
 import interactionRoutes from './features/interactions/interaction.routes.js'
 import messageRoutes from './features/messages/message.routes.js'
 import notificationRoutes from './features/notifications/notification.routes.js'
+import userRoutes from './features/users/user.routes.js'
 import errorHandler from './middleware/errorHandler.js'
 import AppError from './utils/AppError.js'
 
@@ -21,9 +22,7 @@ app.use('/api/feed', feedRoutes)
 app.use('/api/interactions', interactionRoutes)
 app.use('/api/messages', messageRoutes)
 app.use('/api/notifications', notificationRoutes)
-
-// Commented routes - do not uncomment yet
-// app.use('/api/users', userRoutes)
+app.use('/api/users', userRoutes)
 
 // 404 handler
 app.use((req, res, next) => {
