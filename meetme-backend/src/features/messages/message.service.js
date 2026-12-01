@@ -1,6 +1,7 @@
 import AppError from '../../utils/AppError.js'
 import messageRepo from './message.repo.js'
 import pool from '../../config/db.js'
+import notificationHelper from '../notifications/notification.helper.js'
 
 const verifyParticipant = async (userId, conversationId) => {
   const conversation = await messageRepo.findConversationById(conversationId)
@@ -64,6 +65,24 @@ const sendMessage = async (userId, conversationId, content) => {
     userId,
     content.trim()
   )
+
+  try {
+    const participantResult = await pool.query(
+      `SELECT user_id FROM conversation_participants
+       WHERE conversation_id = $1 AND user_id != $2`,
+      [conversationId, userId]
+    )
+    const otherParticipant = participantResult.rows[0]
+    if (otherParticipant) {
+      await notificationHelper.notifyMessage(
+        otherParticipant.user_id,
+        conversationId
+      ).catch(() => {})
+    }
+  } catch {
+    // notification failure must not break message sending
+  }
+
   return message
 }
 

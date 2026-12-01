@@ -1,6 +1,7 @@
 import AppError from '../../utils/AppError.js'
 import interactionRepo from './interaction.repo.js'
 import pool from '../../config/db.js'
+import notificationHelper from '../notifications/notification.helper.js'
 
 const findProjectOrThrow = async (projectId, columns = 'id') => {
   const result = await pool.query(
@@ -26,6 +27,13 @@ const likeProject = async (userId, projectId) => {
   if (!result) {
     throw new AppError('You already liked this project', 409)
   }
+
+  await notificationHelper.notifyLike(
+    project.developer_id,
+    userId,
+    projectId
+  ).catch(() => {})
+
   return result
 }
 
@@ -40,13 +48,20 @@ const addComment = async (userId, projectId, content) => {
     throw new AppError('Comment content is required', 400)
   }
 
-  await findProjectOrThrow(projectId)
+  const project = await findProjectOrThrow(projectId, 'id, developer_id')
 
   const result = await interactionRepo.addComment(
     userId,
     projectId,
     content.trim()
   )
+
+  await notificationHelper.notifyComment(
+    project.developer_id,
+    userId,
+    projectId
+  ).catch(() => {})
+
   return result
 }
 
@@ -87,6 +102,12 @@ const followUser = async (followerId, followingId) => {
   if (!result) {
     throw new AppError('You are already following this user', 409)
   }
+
+  await notificationHelper.notifyFollow(
+    followingId,
+    followerId
+  ).catch(() => {})
+
   return result
 }
 
