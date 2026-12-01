@@ -1,0 +1,53 @@
+import { Platform } from 'react-native'
+
+const DEFAULT_PORT = 3000
+
+const getDefaultBaseUrl = () => {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '')
+  }
+
+  // Android emulators route host machine localhost via 10.0.2.2
+  if (Platform.OS === 'android') {
+    return `http://10.0.2.2:${DEFAULT_PORT}`
+  }
+
+  return `http://localhost:${DEFAULT_PORT}`
+}
+
+export const API_BASE_URL = getDefaultBaseUrl()
+
+export const API_TIMEOUT_MS = 15000
+
+export const TOKEN_STORAGE_KEY = 'meetme_auth_token'
+
+export const ENDPOINTS = {
+  AUTH: {
+    LOGIN: '/api/auth/login',
+    REGISTER: '/api/auth/register',
+  },
+  USERS: {
+    ME: '/api/users/me',
+  },
+  FEED: {
+    LIST: '/api/feed',
+  },
+}
+
+export const USER_ROLES = [
+  {
+    value: 'developer',
+    label: 'Developer',
+    description: 'Showcase projects & demos',
+  },
+  {
+    value: 'investor',
+    label: 'Investor',
+    description: 'Discover talent & post briefs',
+  },
+  {
+    value: 'general',
+    label: 'Explorer',
+    description: 'Follow & engage with builders',
+  },
+]
