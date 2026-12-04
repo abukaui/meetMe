@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Platform,
@@ -17,13 +18,17 @@ import { colors, radius, shadows, spacing, typography } from '../../../theme'
 import { getErrorMessage } from '../../../utils/error'
 import feedService from '../services/feedService'
 
-export default function HomeScreen() {
-  const { user, logout } = useAuth()
+export default function HomeScreen({ navigation }) {
+  const { user, isAuthenticated, logout } = useAuth()
 
   const [projects, setProjects] = useState([])
+  const [nextCursor, setNextCursor] = useState(null)
+  const [hasMore, setHasMore] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [feedError, setFeedError] = useState(null)
+  const isLoadingMoreRef = useRef(false)
 
   const loadFeed = useCallback(async ({ refreshing = false } = {}) => {
     if (refreshing) {
@@ -35,7 +40,9 @@ export default function HomeScreen() {
 
     try {
       const data = await feedService.fetchFeed()
-      setProjects(data.projects || [])
+      setProjects(data.projects)
+      setNextCursor(data.pagination.nextCursor)
+      setHasMore(Boolean(data.pagination.hasMore))
     } catch (error) {
       setFeedError(getErrorMessage(error, 'Failed to load feed.'))
     } finally {
@@ -44,9 +51,34 @@ export default function HomeScreen() {
     }
   }, [])
 
+  const loadMore = useCallback(async () => {
+    if (!hasMore || !nextCursor || isLoading || isRefreshing || isLoadingMoreRef.current) {
+      return
+    }
+
+    isLoadingMoreRef.current = true
+    setIsLoadingMore(true)
+
+    try {
+      const data = await feedService.fetchFeed(nextCursor)
+      setProjects((prev) => {
+        const seen = new Set(prev.map((item) => item.id))
+        const uniqueNext = data.projects.filter((item) => !seen.has(item.id))
+        return [...prev, ...uniqueNext]
+      })
+      setNextCursor(data.pagination.nextCursor)
+      setHasMore(Boolean(data.pagination.hasMore))
+    } catch (error) {
+      setFeedError(getErrorMessage(error, 'Failed to load more projects.'))
+    } finally {
+      isLoadingMoreRef.current = false
+      setIsLoadingMore(false)
+    }
+  }, [hasMore, nextCursor, isLoading, isRefreshing])
+
   useEffect(() => {
     loadFeed()
-  }, [loadFeed])
+  }, [loadFeed, isAuthenticated])
 
   const handleLogout = () => {
     if (Platform.OS === 'web') {
@@ -62,30 +94,52 @@ export default function HomeScreen() {
 
   const renderHeader = () => (
     <View style={styles.headerSection}>
-      <View style={styles.profileCard}>
-        <View style={styles.profileRow}>
-          <View style={styles.profileInfo}>
-            <Text style={styles.greeting}>
-              Hi, {user?.full_name || user?.username || 'Builder'}
-            </Text>
-            <Text style={styles.handle}>@{user?.username}</Text>
+      {isAuthenticated ? (
+        <View style={styles.profileCard}>
+          <View style={styles.profileRow}>
+            <View style={styles.profileInfo}>
+              <Text style={styles.greeting}>
+                Hi, {user?.full_name || user?.username || 'Builder'}
+              </Text>
+              <Text style={styles.handle}>@{user?.username}</Text>
+            </View>
+            <View style={styles.rolePill}>
+              <Text style={styles.rolePillText}>
+                {(user?.role || 'general').toUpperCase()}
+              </Text>
+            </View>
           </View>
-          <View style={styles.rolePill}>
-            <Text style={styles.rolePillText}>
-              {(user?.role || 'general').toUpperCase()}
-            </Text>
+
+          <Text style={styles.emailText}>{user?.email}</Text>
+
+          <AppButton
+            title="Sign Out"
+            onPress={handleLogout}
+            variant="outline"
+            style={styles.logoutButton}
+          />
+        </View>
+      ) : (
+        <View style={styles.profileCard}>
+          <Text style={styles.greeting}>Discover builder demos</Text>
+          <Text style={styles.guestSubtitle}>
+            Browse published projects freely. Sign in to like, comment, follow builders, or post your own.
+          </Text>
+          <View style={styles.guestActions}>
+            <AppButton
+              title="Sign In"
+              onPress={() => navigation.navigate('Login')}
+              style={styles.guestButton}
+            />
+            <AppButton
+              title="Create Account"
+              onPress={() => navigation.navigate('Register')}
+              variant="outline"
+              style={styles.guestButton}
+            />
           </View>
         </View>
-
-        <Text style={styles.emailText}>{user?.email}</Text>
-
-        <AppButton
-          title="Sign Out"
-          onPress={handleLogout}
-          variant="outline"
-          style={styles.logoutButton}
-        />
-      </View>
+      )}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Published Feed</Text>
@@ -150,6 +204,15 @@ export default function HomeScreen() {
     </View>
   )
 
+  const renderFooter = () => {
+    if (!isLoadingMore) return null
+    return (
+      <View style={styles.footerLoader}>
+        <ActivityIndicator size="small" color={colors.primary} />
+      </View>
+    )
+  }
+
   if (isLoading) {
     return (
       <ScreenContainer scrollable={false} keyboardAvoiding={false} edges={['bottom']}>
@@ -166,6 +229,9 @@ export default function HomeScreen() {
         renderItem={renderProject}
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
+        ListFooterComponent={renderFooter}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.4}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -233,6 +299,20 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   logoutButton: {
+    minHeight: 44,
+  },
+  guestSubtitle: {
+    ...typography.body,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+    marginBottom: spacing.lg,
+  },
+  guestActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  guestButton: {
+    flex: 1,
     minHeight: 44,
   },
   sectionHeader: {
@@ -315,5 +395,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     minHeight: 42,
     paddingHorizontal: spacing.xl,
+  },
+  footerLoader: {
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
   },
 })

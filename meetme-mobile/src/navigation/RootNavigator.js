@@ -3,18 +3,17 @@ import { NavigationContainer } from '@react-navigation/native'
 import LoadingState from '../components/LoadingState'
 import useAuth from '../hooks/useAuth'
 import AppNavigator from './AppNavigator'
-import AuthNavigator from './AuthNavigator'
 
 export default function RootNavigator() {
-  const { isAuthenticated, isRestoring } = useAuth()
+  const { isRestoring } = useAuth()
 
   if (isRestoring) {
-    return <LoadingState message="Restoring your session..." />
+    return <LoadingState message="Loading meetMe..." />
   }
 
   return (
     <NavigationContainer>
-      {isAuthenticated ? <AppNavigator /> : <AuthNavigator />}
+      <AppNavigator />
     </NavigationContainer>
   )
 }

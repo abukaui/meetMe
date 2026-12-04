@@ -24,7 +24,14 @@ const apiClient = axios.create({
 
 apiClient.interceptors.request.use(
   async (config) => {
-    const token = inMemoryToken || (await getToken())
+    let token = inMemoryToken
+    if (!token) {
+      try {
+        token = await getToken()
+      } catch {
+        token = null
+      }
+    }
     if (token) {
       config.headers = config.headers || {}
       config.headers.Authorization = `Bearer ${token}`
@@ -45,11 +52,18 @@ apiClient.interceptors.response.use(
     const status = error?.response?.status
     const requestUrl = error?.config?.url || ''
     const hadAuthHeader = Boolean(error?.config?.headers?.Authorization)
+    const skipUnauthorizedHandler = Boolean(error?.config?.skipUnauthorizedHandler)
     const isAuthCredentialEndpoint = AUTH_CREDENTIAL_ROUTES.some((route) =>
       requestUrl.includes(route)
     )
 
-    if (status === 401 && hadAuthHeader && !isAuthCredentialEndpoint && unauthorizedHandler) {
+    if (
+      status === 401 &&
+      hadAuthHeader &&
+      !skipUnauthorizedHandler &&
+      !isAuthCredentialEndpoint &&
+      unauthorizedHandler
+    ) {
       unauthorizedHandler()
     }
 

@@ -21,12 +21,15 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState(null)
 
   const clearSessionState = useCallback(async (message = null) => {
-    await removeToken()
-    setAuthToken(null)
-    setToken(null)
-    setUser(null)
-    if (message) {
-      setAuthError(message)
+    try {
+      await removeToken()
+    } finally {
+      setAuthToken(null)
+      setToken(null)
+      setUser(null)
+      if (message) {
+        setAuthError(message)
+      }
     }
   }, [])
 
@@ -49,7 +52,9 @@ export function AuthProvider({ children }) {
         }
 
         setAuthToken(storedToken)
-        const currentUser = await authService.fetchCurrentUser()
+        const currentUser = await authService.fetchCurrentUser({
+          skipUnauthorizedHandler: true,
+        })
 
         if (isMounted) {
           setToken(storedToken)

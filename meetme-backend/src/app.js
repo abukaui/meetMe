@@ -1,4 +1,5 @@
 import express from 'express'
+import cors from 'cors'
 import authRoutes from './features/auth/auth.routes.js'
 import projectRoutes from './features/projects/project.routes.js'
 import announcementRoutes from './features/announcements/announcement.routes.js'
@@ -13,6 +14,7 @@ import AppError from './utils/AppError.js'
 const app = express()
 
 app.use(express.json())
+app.use(cors())
 
 // Routes
 app.use('/api/auth', authRoutes)

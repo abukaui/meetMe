@@ -38,11 +38,27 @@ export default function LoginScreen({ navigation }) {
 
   const handleGoToRegister = () => {
     clearError()
-    navigation.navigate('Register')
+    navigation.replace('Register')
+  }
+
+  const handleBackToFeed = () => {
+    clearError()
+    navigation.goBack()
   }
 
   return (
     <ScreenContainer contentContainerStyle={styles.scrollContent}>
+      {navigation.canGoBack() ? (
+        <Pressable
+          onPress={handleBackToFeed}
+          disabled={isSubmitting}
+          hitSlop={8}
+          style={styles.backButton}
+        >
+          <Text style={styles.backButtonText}>← Back to feed</Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.header}>
         <View style={styles.brandBadge}>
           <Text style={styles.brandBadgeText}>meetMe</Text>
@@ -105,6 +121,15 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   scrollContent: {
     justifyContent: 'center',
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    marginBottom: spacing.lg,
+  },
+  backButtonText: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.primary,
   },
   header: {
     marginBottom: spacing.xl,

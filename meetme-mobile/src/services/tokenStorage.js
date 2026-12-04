@@ -6,36 +6,36 @@ const isWeb = Platform.OS === 'web'
 
 export const saveToken = async (token) => {
   if (!token) return
-  if (isWeb) {
-    try {
+  try {
+    if (isWeb) {
       window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
-    } catch {
-      // ignore web storage errors
+      return
     }
-    return
+    await SecureStore.setItemAsync(TOKEN_STORAGE_KEY, token)
+  } catch {
+    // ignore storage write failures so auth state can still proceed
   }
-  await SecureStore.setItemAsync(TOKEN_STORAGE_KEY, token)
 }
 
 export const getToken = async () => {
-  if (isWeb) {
-    try {
+  try {
+    if (isWeb) {
       return window.localStorage.getItem(TOKEN_STORAGE_KEY)
-    } catch {
-      return null
     }
+    return await SecureStore.getItemAsync(TOKEN_STORAGE_KEY)
+  } catch {
+    return null
   }
-  return SecureStore.getItemAsync(TOKEN_STORAGE_KEY)
 }
 
 export const removeToken = async () => {
-  if (isWeb) {
-    try {
+  try {
+    if (isWeb) {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY)
-    } catch {
-      // ignore web storage errors
+      return
     }
-    return
+    await SecureStore.deleteItemAsync(TOKEN_STORAGE_KEY)
+  } catch {
+    // ignore storage removal failures so logout always completes
   }
-  await SecureStore.deleteItemAsync(TOKEN_STORAGE_KEY)
 }
