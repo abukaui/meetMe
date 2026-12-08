@@ -1,15 +1,14 @@
 import jwt from 'jsonwebtoken'
 import config from '../config/env.js'
 import AppError from '../utils/AppError.js'
+import extractBearerToken from '../utils/extractBearerToken.js'
 
 const authenticate = (req, res, next) => {
-  const authHeader = req.headers.authorization
+  const token = extractBearerToken(req.headers.authorization)
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!token) {
     return next(new AppError('No token provided', 401))
   }
-
-  const token = authHeader.split(' ')[1]
 
   try {
     const decoded = jwt.verify(token, config.jwtSecret)
