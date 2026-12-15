@@ -1,15 +1,18 @@
 {
   "expo": {
-    "name": "meetme-mobile",
+    "name": "meetMe",
     "slug": "meetme-mobile",
+    "owner": "abuka1",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.abuka1.meetme"
     },
     "android": {
+      "package": "com.abuka1.meetme",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -22,6 +25,11 @@
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "18810374-53ce-448a-b40b-3392ace540bb"
+      }
+    }
   }
 }
