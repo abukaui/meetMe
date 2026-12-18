@@ -1,3 +1,5 @@
+import { PROJECT_CATEGORIES } from '../constants/api'
+
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const validateLoginForm = ({ email, password }) => {
@@ -64,6 +66,35 @@ export const validateRegisterForm = ({
 
   if (!role) {
     errors.role = 'Please select a role'
+  }
+
+  return errors
+}
+
+export const validateCreateProjectForm = ({
+  title,
+  description,
+  category,
+  videoUri,
+}) => {
+  const errors = {}
+  const trimmedTitle = (title || '').trim()
+  const trimmedDescription = (description || '').trim()
+
+  if (!trimmedTitle) {
+    errors.title = 'Project title is required'
+  }
+
+  if (!trimmedDescription) {
+    errors.description = 'Project description is required'
+  }
+
+  if (!category || !PROJECT_CATEGORIES.includes(category)) {
+    errors.category = 'Please choose a valid category'
+  }
+
+  if (!videoUri) {
+    errors.video = 'Please pick a demo video'
   }
 
   return errors

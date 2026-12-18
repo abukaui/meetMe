@@ -21,6 +21,8 @@ export default function AppInput({
   returnKeyType,
   onSubmitEditing,
   editable = true,
+  multiline = false,
+  numberOfLines = 1,
 }) {
   const [isFocused, setIsFocused] = useState(false)
   const [isHidden, setIsHidden] = useState(secureTextEntry)
@@ -32,13 +34,14 @@ export default function AppInput({
       <View
         style={[
           styles.inputWrapper,
+          multiline && styles.inputWrapperMultiline,
           isFocused && styles.inputWrapperFocused,
           error && styles.inputWrapperError,
           !editable && styles.inputWrapperDisabled,
         ]}
       >
         <TextInput
-          style={styles.input}
+          style={[styles.input, multiline && styles.inputMultiline]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -50,6 +53,9 @@ export default function AppInput({
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
           editable={editable}
+          multiline={multiline}
+          numberOfLines={numberOfLines}
+          textAlignVertical={multiline ? 'top' : 'center'}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
         />
@@ -89,6 +95,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: 48,
   },
+  inputWrapperMultiline: {
+    alignItems: 'flex-start',
+    minHeight: 112,
+    paddingVertical: spacing.xs,
+  },
   inputWrapperFocused: {
     borderColor: colors.borderFocus,
     borderWidth: 1.5,
@@ -103,6 +114,9 @@ const styles = StyleSheet.create({
     flex: 1,
     ...typography.body,
     paddingVertical: spacing.sm,
+  },
+  inputMultiline: {
+    minHeight: 96,
   },
   toggleText: {
     fontSize: 13,

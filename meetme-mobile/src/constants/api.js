@@ -32,7 +32,25 @@ export const ENDPOINTS = {
   FEED: {
     LIST: '/api/feed',
   },
+  UPLOADS: {
+    SIGNATURE: '/api/uploads/signature',
+  },
+  PROJECTS: {
+    BASE: '/api/projects',
+    BY_ID: (id) => `/api/projects/${id}`,
+  },
 }
+
+export const PROJECT_CATEGORIES = [
+  'fintech',
+  'edtech',
+  'healthtech',
+  'ecommerce',
+  'social',
+  'productivity',
+  'ai',
+  'other',
+]
 
 export const USER_ROLES = [
   {

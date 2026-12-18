@@ -1,31 +1,88 @@
 import React from 'react'
+import { StyleSheet, Text } from 'react-native'
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import LoginScreen from '../features/auth/screens/LoginScreen'
 import RegisterScreen from '../features/auth/screens/RegisterScreen'
 import HomeScreen from '../features/home/screens/HomeScreen'
+import ProfileScreen from '../features/profile/screens/ProfileScreen'
+import CreateProjectScreen from '../features/projects/screens/CreateProjectScreen'
 import useAuth from '../hooks/useAuth'
 import { colors } from '../theme'
 
 const Stack = createNativeStackNavigator()
+const Tab = createBottomTabNavigator()
+
+const TAB_GLYPHS = {
+  Feed: '▶',
+  Create: '+',
+  Profile: '●',
+}
+
+function MainTabs() {
+  const { user, isAuthenticated } = useAuth()
+  const canCreateProject = isAuthenticated && user?.role === 'developer'
+
+  return (
+    <Tab.Navigator
+      initialRouteName="Feed"
+      screenOptions={({ route }) => ({
+        headerStyle: { backgroundColor: colors.surface },
+        headerTitleStyle: { fontWeight: '700', color: colors.text },
+        headerShadowVisible: false,
+        sceneStyle: { backgroundColor: colors.background },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '600',
+        },
+        tabBarIcon: ({ color }) => (
+          <Text style={[styles.tabIcon, { color }]}>
+            {TAB_GLYPHS[route.name] || '•'}
+          </Text>
+        ),
+      })}
+    >
+      <Tab.Screen
+        name="Feed"
+        component={HomeScreen}
+        options={{ title: 'meetMe', tabBarLabel: 'Feed' }}
+      />
+
+      {canCreateProject ? (
+        <Tab.Screen
+          name="Create"
+          component={CreateProjectScreen}
+          options={{ title: 'Create Project', tabBarLabel: 'Create' }}
+        />
+      ) : null}
+
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ title: 'Profile', tabBarLabel: 'Profile' }}
+      />
+    </Tab.Navigator>
+  )
+}
 
 export default function AppNavigator() {
   const { isAuthenticated } = useAuth()
 
   return (
     <Stack.Navigator
-      initialRouteName="Home"
+      initialRouteName="MainTabs"
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTitleStyle: { fontWeight: '700', color: colors.text },
-        headerShadowVisible: false,
+        headerShown: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{ title: 'meetMe' }}
-      />
+      <Stack.Screen name="MainTabs" component={MainTabs} />
 
       {!isAuthenticated ? (
         <Stack.Group
@@ -42,3 +99,10 @@ export default function AppNavigator() {
     </Stack.Navigator>
   )
 }
+
+const styles = StyleSheet.create({
+  tabIcon: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+})
