@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   Platform,
+  Image,
   RefreshControl,
   StyleSheet,
   Text,
@@ -20,6 +21,9 @@ import feedService from '../services/feedService'
 
 export default function HomeScreen({ navigation }) {
   const { user, isAuthenticated, logout } = useAuth()
+export default function HomeScreen({ route }) {
+  const { isAuthenticated } = useAuth()
+  const refreshAt = route?.params?.refreshAt
 
   const [projects, setProjects] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
@@ -79,6 +83,7 @@ export default function HomeScreen({ navigation }) {
   useEffect(() => {
     loadFeed()
   }, [loadFeed, isAuthenticated])
+  }, [loadFeed, isAuthenticated, refreshAt])
 
   const handleLogout = () => {
     if (Platform.OS === 'web') {
@@ -188,18 +193,43 @@ export default function HomeScreen({ navigation }) {
         </Text>
         <View style={styles.categoryPill}>
           <Text style={styles.categoryText}>{item.category}</Text>
+      {item.thumbnail_url ? (
+        <Image
+          source={{ uri: item.thumbnail_url }}
+          style={styles.thumbnail}
+          resizeMode="cover"
+        />
+      ) : null}
+
+      <View style={styles.projectBody}>
+        <View style={styles.projectHeader}>
+          <Text style={styles.projectTitle} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <View style={styles.categoryPill}>
+            <Text style={styles.categoryText}>{item.category}</Text>
+          </View>
         </View>
       </View>
 
       <Text style={styles.projectDescription} numberOfLines={2}>
         {item.description}
       </Text>
+        <Text style={styles.projectDescription} numberOfLines={2}>
+          {item.description}
+        </Text>
 
       <View style={styles.projectMeta}>
         <Text style={styles.metaText}>@{item.username}</Text>
         <Text style={styles.metaText}>
           {item.like_count} likes · {item.comment_count} comments
         </Text>
+        <View style={styles.projectMeta}>
+          <Text style={styles.metaText}>@{item.username}</Text>
+          <Text style={styles.metaText}>
+            {item.like_count} likes · {item.comment_count} comments
+          </Text>
+        </View>
       </View>
     </View>
   )
@@ -217,6 +247,7 @@ export default function HomeScreen({ navigation }) {
     return (
       <ScreenContainer scrollable={false} keyboardAvoiding={false} edges={['bottom']}>
         <LoadingState message="Loading your workspace..." />
+        <LoadingState message="Loading feed..." />
       </ScreenContainer>
     )
   }
@@ -253,6 +284,7 @@ const styles = StyleSheet.create({
   },
   headerSection: {
     marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   profileCard: {
     backgroundColor: colors.surface,
@@ -334,7 +366,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.md,
+    overflow: 'hidden',
     ...shadows.card,
+  },
+  thumbnail: {
+    width: '100%',
+    height: 190,
+    backgroundColor: colors.surfaceMuted,
+  },
+  projectBody: {
+    padding: spacing.lg,
   },
   projectHeader: {
     flexDirection: 'row',
