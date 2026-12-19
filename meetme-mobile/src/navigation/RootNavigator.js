@@ -8,7 +8,7 @@ export default function RootNavigator() {
   const { isRestoring } = useAuth()
 
   if (isRestoring) {
-    return <LoadingState message="Loading meetMe..." />
+    return <LoadingState showLogo message="Loading meetMe..." />
   }
 
   return (

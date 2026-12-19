@@ -1,7 +1,8 @@
 import React from 'react'
-import { StyleSheet, Text } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import BrandLogo from '../components/BrandLogo'
 import LoginScreen from '../features/auth/screens/LoginScreen'
 import RegisterScreen from '../features/auth/screens/RegisterScreen'
 import HomeScreen from '../features/home/screens/HomeScreen'
@@ -51,7 +52,16 @@ function MainTabs() {
       <Tab.Screen
         name="Feed"
         component={HomeScreen}
-        options={{ title: 'meetMe', tabBarLabel: 'Feed' }}
+        options={{
+          title: 'meetMe',
+          tabBarLabel: 'Feed',
+          headerTitle: () => (
+            <View style={styles.headerBrand}>
+              <BrandLogo variant="mark" size={28} />
+              <Text style={styles.headerBrandText}>meetMe</Text>
+            </View>
+          ),
+        }}
       />
 
       {canCreateProject ? (
@@ -101,6 +111,16 @@ export default function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
+  headerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerBrandText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+  },
   tabIcon: {
     fontSize: 16,
     fontWeight: '700',

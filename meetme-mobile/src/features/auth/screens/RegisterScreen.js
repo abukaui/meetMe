@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import AppButton from '../../../components/AppButton'
 import AppInput from '../../../components/AppInput'
+import BrandLogo from '../../../components/BrandLogo'
 import ErrorBanner from '../../../components/ErrorBanner'
 import RoleSelector from '../../../components/RoleSelector'
 import ScreenContainer from '../../../components/ScreenContainer'
@@ -79,9 +80,7 @@ export default function RegisterScreen({ navigation }) {
       ) : null}
 
       <View style={styles.header}>
-        <View style={styles.brandBadge}>
-          <Text style={styles.brandBadgeText}>meetMe</Text>
-        </View>
+        <BrandLogo style={styles.logo} />
         <Text style={styles.title}>Create account</Text>
         <Text style={styles.subtitle}>
           Join developers and investors shipping new products.
@@ -188,19 +187,8 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: spacing.xl,
   },
-  brandBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
+  logo: {
     marginBottom: spacing.md,
-  },
-  brandBadgeText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.primary,
-    letterSpacing: 0.3,
   },
   title: {
     ...typography.title,
