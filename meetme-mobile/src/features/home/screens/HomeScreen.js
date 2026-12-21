@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   RefreshControl,
   StyleSheet,
   Text,
@@ -11,10 +10,10 @@ import {
 import AppButton from '../../../components/AppButton'
 import ErrorBanner from '../../../components/ErrorBanner'
 import LoadingState from '../../../components/LoadingState'
-import ScreenContainer from '../../../components/ScreenContainer'
 import useAuth from '../../../hooks/useAuth'
-import { colors, radius, shadows, spacing, typography } from '../../../theme'
+import { colors, radius, spacing, typography } from '../../../theme'
 import { getErrorMessage } from '../../../utils/error'
+import FeedVideoItem from '../components/FeedVideoItem'
 import feedService from '../services/feedService'
 
 export default function HomeScreen({ route }) {
@@ -28,7 +27,18 @@ export default function HomeScreen({ route }) {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [feedError, setFeedError] = useState(null)
+  const [containerHeight, setContainerHeight] = useState(0)
+  const [activeIndex, setActiveIndex] = useState(0)
+
   const isLoadingMoreRef = useRef(false)
+  const viewabilityConfigRef = useRef({
+    itemVisiblePercentThreshold: 80,
+  })
+  const onViewableItemsChangedRef = useRef(({ viewableItems }) => {
+    if (viewableItems && viewableItems.length > 0 && typeof viewableItems[0].index === 'number') {
+      setActiveIndex(viewableItems[0].index)
+    }
+  })
 
   const loadFeed = useCallback(async ({ refreshing = false } = {}) => {
     if (refreshing) {
@@ -43,6 +53,7 @@ export default function HomeScreen({ route }) {
       setProjects(data.projects)
       setNextCursor(data.pagination.nextCursor)
       setHasMore(Boolean(data.pagination.hasMore))
+      setActiveIndex(0)
     } catch (error) {
       setFeedError(getErrorMessage(error, 'Failed to load feed.'))
     } finally {
@@ -80,15 +91,22 @@ export default function HomeScreen({ route }) {
     loadFeed()
   }, [loadFeed, isAuthenticated, refreshAt])
 
-  const renderHeader = () => (
-    <View style={styles.headerSection}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Published Feed</Text>
-        <Text style={styles.sectionCount}>{projects.length} projects</Text>
-      </View>
+  const handleLayout = useCallback((event) => {
+    const nextHeight = Math.round(event.nativeEvent.layout.height)
+    if (nextHeight > 0) {
+      setContainerHeight((prev) => (prev === nextHeight ? prev : nextHeight))
+    }
+  }, [])
 
-      <ErrorBanner message={feedError} onDismiss={() => setFeedError(null)} />
-    </View>
+  const renderItem = useCallback(
+    ({ item, index }) => (
+      <FeedVideoItem
+        item={item}
+        height={containerHeight}
+        isActive={index === activeIndex}
+      />
+    ),
+    [containerHeight, activeIndex]
   )
 
   const renderEmpty = () => {
@@ -96,182 +114,103 @@ export default function HomeScreen({ route }) {
 
     if (feedError) {
       return (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Couldn't load the feed</Text>
-          <Text style={styles.emptySubtitle}>
-            Check that your backend server is running, then try again.
-          </Text>
-          <AppButton
-            title="Retry"
-            onPress={() => loadFeed()}
-            variant="secondary"
-            style={styles.retryButton}
-          />
+        <View style={[styles.emptyContainer, containerHeight ? { height: containerHeight } : null]}>
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Couldn't load the feed</Text>
+            <Text style={styles.emptySubtitle}>{feedError}</Text>
+            <AppButton
+              title="Retry"
+              onPress={() => loadFeed()}
+              variant="secondary"
+              style={styles.retryButton}
+            />
+          </View>
         </View>
       )
     }
 
     return (
-      <View style={styles.emptyCard}>
-        <Text style={styles.emptyTitle}>No published projects yet</Text>
-        <Text style={styles.emptySubtitle}>
-          Published developer demos will show up here as soon as they go live.
-        </Text>
+      <View style={[styles.emptyContainer, containerHeight ? { height: containerHeight } : null]}>
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>No published projects yet</Text>
+          <Text style={styles.emptySubtitle}>
+            Published developer demos will show up here as soon as they go live.
+          </Text>
+        </View>
       </View>
     )
   }
-
-  const renderProject = ({ item }) => (
-    <View style={styles.projectCard}>
-      {item.thumbnail_url ? (
-        <Image
-          source={{ uri: item.thumbnail_url }}
-          style={styles.thumbnail}
-          resizeMode="cover"
-        />
-      ) : null}
-
-      <View style={styles.projectBody}>
-        <View style={styles.projectHeader}>
-          <Text style={styles.projectTitle} numberOfLines={1}>
-            {item.title}
-          </Text>
-          <View style={styles.categoryPill}>
-            <Text style={styles.categoryText}>{item.category}</Text>
-          </View>
-        </View>
-
-        <Text style={styles.projectDescription} numberOfLines={2}>
-          {item.description}
-        </Text>
-
-        <View style={styles.projectMeta}>
-          <Text style={styles.metaText}>@{item.username}</Text>
-          <Text style={styles.metaText}>
-            {item.like_count} likes · {item.comment_count} comments
-          </Text>
-        </View>
-      </View>
-    </View>
-  )
 
   const renderFooter = () => {
     if (!isLoadingMore) return null
     return (
       <View style={styles.footerLoader}>
-        <ActivityIndicator size="small" color={colors.primary} />
+        <ActivityIndicator size="small" color="#FFFFFF" />
       </View>
     )
   }
 
-  if (isLoading) {
-    return (
-      <ScreenContainer scrollable={false} keyboardAvoiding={false} edges={['bottom']}>
-        <LoadingState message="Loading feed..." />
-      </ScreenContainer>
-    )
-  }
-
   return (
-    <ScreenContainer scrollable={false} keyboardAvoiding={false} edges={['bottom']}>
-      <FlatList
-        data={projects}
-        keyExtractor={(item) => item.id}
-        renderItem={renderProject}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmpty}
-        ListFooterComponent={renderFooter}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.4}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => loadFeed({ refreshing: true })}
-            tintColor={colors.primary}
+    <View style={styles.root} onLayout={handleLayout}>
+      {isLoading ? (
+        <View style={styles.loaderContainer}>
+          <LoadingState message="Loading feed..." />
+        </View>
+      ) : containerHeight > 0 ? (
+        <>
+          <FlatList
+            data={projects}
+            keyExtractor={(item) => item.id}
+            renderItem={renderItem}
+            ListEmptyComponent={renderEmpty}
+            ListFooterComponent={renderFooter}
+            pagingEnabled
+            showsVerticalScrollIndicator={false}
+            windowSize={3}
+            initialNumToRender={1}
+            viewabilityConfig={viewabilityConfigRef.current}
+            onViewableItemsChanged={onViewableItemsChangedRef.current}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={() => loadFeed({ refreshing: true })}
+                tintColor="#FFFFFF"
+                colors={[colors.primary]}
+              />
+            }
           />
-        }
-      />
-    </ScreenContainer>
+
+          {feedError && projects.length > 0 ? (
+            <View style={styles.errorOverlay}>
+              <ErrorBanner message={feedError} onDismiss={() => setFeedError(null)} />
+            </View>
+          ) : null}
+        </>
+      ) : null}
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  listContent: {
-    paddingVertical: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-  headerSection: {
-    marginBottom: spacing.xs,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  sectionTitle: {
-    ...typography.subheading,
-  },
-  sectionCount: {
-    ...typography.caption,
-  },
-  projectCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.md,
-    overflow: 'hidden',
-    ...shadows.card,
-  },
-  thumbnail: {
-    width: '100%',
-    height: 190,
-    backgroundColor: colors.surfaceMuted,
-  },
-  projectBody: {
-    padding: spacing.lg,
-  },
-  projectHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  projectTitle: {
-    ...typography.subheading,
+  root: {
     flex: 1,
+    backgroundColor: '#000000',
   },
-  categoryPill: {
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.full,
+  loaderContainer: {
+    flex: 1,
+    backgroundColor: colors.background,
   },
-  categoryText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textSecondary,
-    textTransform: 'capitalize',
-  },
-  projectDescription: {
-    ...typography.body,
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-  projectMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-  },
-  metaText: {
-    ...typography.caption,
-    color: colors.textMuted,
+    padding: spacing.xl,
+    backgroundColor: colors.background,
   },
   emptyCard: {
+    width: '100%',
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.xl,
@@ -297,5 +236,12 @@ const styles = StyleSheet.create({
   footerLoader: {
     paddingVertical: spacing.lg,
     alignItems: 'center',
+    backgroundColor: '#000000',
+  },
+  errorOverlay: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.md,
+    right: spacing.md,
   },
 })
