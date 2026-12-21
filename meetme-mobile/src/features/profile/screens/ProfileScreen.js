@@ -25,6 +25,7 @@ import announcementService from '../../announcements/services/announcementServic
 import CommentsSheet from '../../home/components/CommentsSheet'
 import FeedVideoItem from '../../home/components/FeedVideoItem'
 import projectService from '../../projects/services/projectService'
+import profileService from '../services/profileService'
 
 const GRID_COLUMNS = 3
 const GRID_GAP = 2
@@ -41,6 +42,8 @@ export default function ProfileScreen({ navigation }) {
 
   const [projects, setProjects] = useState([])
   const [announcements, setAnnouncements] = useState([])
+  const [devProfile, setDevProfile] = useState(null)
+  const [hasLoadedProfile, setHasLoadedProfile] = useState(false)
   const [isLoadingPosts, setIsLoadingPosts] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [loadError, setLoadError] = useState(null)
@@ -70,8 +73,15 @@ export default function ProfileScreen({ navigation }) {
 
       try {
         if (isDeveloper) {
-          const list = await projectService.fetchDeveloperProjects(user.id)
+          const [list, myProfile] = await Promise.all([
+            projectService.fetchDeveloperProjects(user.id),
+            profileService.getMyProfile().catch(() => null),
+          ])
           setProjects(list)
+          if (myProfile) {
+            setDevProfile(myProfile.profile || {})
+            setHasLoadedProfile(true)
+          }
         } else if (isInvestor) {
           const list = await announcementService.fetchInvestorAnnouncements(user.id)
           setAnnouncements(list)
@@ -204,6 +214,29 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.secondaryActionText}>Sign Out</Text>
           </Pressable>
         </View>
+
+        {isDeveloper ? (
+          <View style={styles.contactSection}>
+            <Pressable
+              onPress={() => navigation.navigate('EditContact')}
+              style={styles.editContactBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Edit contact info"
+            >
+              <Ionicons name="create-outline" size={16} color={colors.primary} />
+              <Text style={styles.editContactText}>Edit contact info</Text>
+            </Pressable>
+
+            {hasLoadedProfile &&
+            !devProfile?.headline?.trim() &&
+            !devProfile?.github_url?.trim() &&
+            !devProfile?.portfolio_url?.trim() ? (
+              <Text style={styles.completeCardPrompt}>
+                Complete your contact card with a headline, GitHub, or portfolio link so investors can reach you.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {user?.email ? <Text style={styles.email}>{user.email}</Text> : null}
       </View>
@@ -556,6 +589,35 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 14,
     fontWeight: '600',
+  },
+  contactSection: {
+    marginTop: spacing.sm,
+    alignItems: 'center',
+    width: '100%',
+    gap: spacing.xs,
+  },
+  editContactBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  editContactText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  completeCardPrompt: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 17,
+    paddingHorizontal: spacing.sm,
   },
   email: {
     fontSize: 12,

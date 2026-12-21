@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { useIsFocused } from '@react-navigation/native'
+import { useIsFocused, useNavigation } from '@react-navigation/native'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { colors, radius, spacing } from '../../../theme'
 
@@ -33,6 +33,7 @@ export default function FeedVideoItem({
   onOpenComments,
 }) {
   const isFocused = useIsFocused()
+  const navigation = useNavigation()
   const [isUserPaused, setIsUserPaused] = useState(false)
   const [hasFirstFrame, setHasFirstFrame] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -200,6 +201,12 @@ export default function FeedVideoItem({
     setIsUserPaused((prev) => !prev)
   }
 
+  const handleOpenDeveloperCard = () => {
+    if (!item?.developer_id) return
+    navigation.navigate('DeveloperCard', { userId: item.developer_id })
+  }
+
+  const authorInitial = (item?.full_name || item?.username || 'D').charAt(0).toUpperCase()
   const displayedTime = isScrubbing ? scrubTime : currentTime
   const progressRatio = duration > 0 ? Math.max(0, Math.min(1, displayedTime / duration)) : 0
   const progressPercent = `${progressRatio * 100}%`
@@ -278,27 +285,42 @@ export default function FeedVideoItem({
         </Pressable>
       </View>
 
-      <View style={styles.scrim}>
-        <View style={styles.overlayContent} pointerEvents="none">
-          <View style={styles.metaRow}>
-            <Text style={styles.username} numberOfLines={1}>
-              @{item?.username || 'developer'}
-            </Text>
+      <View style={styles.scrim} pointerEvents="box-none">
+        <View style={styles.overlayContent} pointerEvents="box-none">
+          <View style={styles.metaRow} pointerEvents="box-none">
+            <Pressable
+              onPress={handleOpenDeveloperCard}
+              hitSlop={6}
+              style={styles.authorButton}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${item?.username || 'developer'} profile`}
+            >
+              {item?.avatar_url ? (
+                <Image source={{ uri: item.avatar_url }} style={styles.authorAvatar} />
+              ) : (
+                <View style={styles.authorAvatarFallback}>
+                  <Text style={styles.authorAvatarInitial}>{authorInitial}</Text>
+                </View>
+              )}
+              <Text style={styles.username} numberOfLines={1}>
+                @{item?.username || 'developer'}
+              </Text>
+            </Pressable>
             {item?.category ? (
-              <View style={styles.categoryPill}>
+              <View style={styles.categoryPill} pointerEvents="none">
                 <Text style={styles.categoryText}>{item.category}</Text>
               </View>
             ) : null}
           </View>
 
           {item?.title ? (
-            <Text style={styles.title} numberOfLines={1}>
+            <Text style={styles.title} numberOfLines={1} pointerEvents="none">
               {item.title}
             </Text>
           ) : null}
 
           {item?.description ? (
-            <Text style={styles.description} numberOfLines={2}>
+            <Text style={styles.description} numberOfLines={2} pointerEvents="none">
               {item.description}
             </Text>
           ) : null}
@@ -431,6 +453,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     marginBottom: spacing.xs,
+  },
+  authorButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  authorAvatar: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  authorAvatarFallback: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  authorAvatarInitial: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   username: {
     color: '#FFFFFF',

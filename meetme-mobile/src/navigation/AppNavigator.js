@@ -13,6 +13,8 @@ import {
   useNotifications,
 } from '../features/notifications/context/NotificationsContext'
 import NotificationsScreen from '../features/notifications/screens/NotificationsScreen'
+import DeveloperCardScreen from '../features/profile/screens/DeveloperCardScreen'
+import EditContactScreen from '../features/profile/screens/EditContactScreen'
 import ProfileScreen from '../features/profile/screens/ProfileScreen'
 import CreateProjectScreen from '../features/projects/screens/CreateProjectScreen'
 import useAuth from '../hooks/useAuth'
@@ -156,6 +158,32 @@ export default function AppNavigator() {
       }}
     >
       <Stack.Screen name="MainTabs" component={MainTabs} />
+
+      <Stack.Screen
+        name="DeveloperCard"
+        component={DeveloperCardScreen}
+        options={{
+          headerShown: true,
+          title: 'Developer Profile',
+          headerStyle: { backgroundColor: colors.surface },
+          headerTitleStyle: { fontWeight: '700', color: colors.text },
+          headerShadowVisible: false,
+        }}
+      />
+
+      {isAuthenticated ? (
+        <Stack.Screen
+          name="EditContact"
+          component={EditContactScreen}
+          options={{
+            headerShown: true,
+            title: 'Edit Contact Info',
+            headerStyle: { backgroundColor: colors.surface },
+            headerTitleStyle: { fontWeight: '700', color: colors.text },
+            headerShadowVisible: false,
+          }}
+        />
+      ) : null}
 
       {!isAuthenticated ? (
         <Stack.Group

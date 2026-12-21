@@ -28,6 +28,7 @@ export const ENDPOINTS = {
   },
   USERS: {
     ME: '/api/users/me',
+    BY_ID: (id) => `/api/users/${id}`,
   },
   FEED: {
     LIST: '/api/feed',
