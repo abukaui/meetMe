@@ -1,9 +1,28 @@
-import React, { useEffect, useState } from 'react'
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Image,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useIsFocused } from '@react-navigation/native'
 import { useVideoPlayer, VideoView } from 'expo-video'
-import { radius, spacing } from '../../../theme'
+import { colors, radius, spacing } from '../../../theme'
+
+const SEEK_STEP_SECONDS = 5
+
+const formatTime = (seconds) => {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return '0:00'
+  }
+  const total = Math.floor(seconds)
+  const mins = Math.floor(total / 60)
+  const secs = total % 60
+  return `${mins}:${secs.toString().padStart(2, '0')}`
+}
 
 export default function FeedVideoItem({
   item,
@@ -16,15 +35,32 @@ export default function FeedVideoItem({
   const isFocused = useIsFocused()
   const [isUserPaused, setIsUserPaused] = useState(false)
   const [hasFirstFrame, setHasFirstFrame] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [isScrubbing, setIsScrubbing] = useState(false)
+  const [scrubTime, setScrubTime] = useState(0)
+
+  const barWidthRef = useRef(0)
+  const durationRef = useRef(0)
+  const isScrubbingRef = useRef(false)
 
   const videoSource = item?.video_url || null
 
   const player = useVideoPlayer(videoSource, (instance) => {
     instance.loop = true
+    instance.timeUpdateEventInterval = 0.25
   })
 
   useEffect(() => {
+    durationRef.current = duration
+  }, [duration])
+
+  useEffect(() => {
     setHasFirstFrame(false)
+    setCurrentTime(0)
+    setDuration(0)
+    setIsScrubbing(false)
+    isScrubbingRef.current = false
   }, [videoSource])
 
   useEffect(() => {
@@ -32,6 +68,51 @@ export default function FeedVideoItem({
       setIsUserPaused(false)
     }
   }, [isActive])
+
+  useEffect(() => {
+    if (!player || !videoSource) {
+      return undefined
+    }
+
+    const syncDuration = (maybeDuration) => {
+      const next =
+        typeof maybeDuration === 'number' && maybeDuration > 0
+          ? maybeDuration
+          : player.duration
+      if (typeof next === 'number' && Number.isFinite(next) && next > 0) {
+        setDuration(next)
+      }
+    }
+
+    const timeSub = player.addListener('timeUpdate', (payload) => {
+      if (!isScrubbingRef.current && typeof payload?.currentTime === 'number') {
+        setCurrentTime(payload.currentTime)
+      }
+      if (durationRef.current <= 0) {
+        syncDuration()
+      }
+    })
+
+    const loadSub = player.addListener('sourceLoad', (payload) => {
+      syncDuration(payload?.duration)
+    })
+
+    const statusSub = player.addListener('statusChange', () => {
+      syncDuration()
+    })
+
+    try {
+      syncDuration()
+    } catch {
+      // Player may still be initializing.
+    }
+
+    return () => {
+      timeSub?.remove?.()
+      loadSub?.remove?.()
+      statusSub?.remove?.()
+    }
+  }, [player, videoSource])
 
   useEffect(() => {
     if (!player || !videoSource) {
@@ -50,12 +131,78 @@ export default function FeedVideoItem({
     }
   }, [player, videoSource, isActive, isFocused, isUserPaused])
 
+  const seekTo = useCallback(
+    (targetSeconds) => {
+      if (!player || !videoSource) return
+      const maxDuration = durationRef.current > 0 ? durationRef.current : Number.POSITIVE_INFINITY
+      const clamped = Math.max(0, Math.min(targetSeconds, maxDuration))
+      try {
+        player.currentTime = clamped
+        setCurrentTime(clamped)
+      } catch {
+        // Ignore seek errors if player is not ready or already released.
+      }
+    },
+    [player, videoSource]
+  )
+
+  const handleSkip = useCallback(
+    (delta) => {
+      const base = isScrubbingRef.current ? scrubTime : currentTime
+      seekTo(base + delta)
+    },
+    [currentTime, scrubTime, seekTo]
+  )
+
+  const getTimeFromLocationX = (locationX) => {
+    const width = barWidthRef.current
+    const dur = durationRef.current
+    if (width <= 0 || dur <= 0) return 0
+    const ratio = Math.max(0, Math.min(1, locationX / width))
+    return ratio * dur
+  }
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => durationRef.current > 0,
+        onStartShouldSetPanResponderCapture: () => durationRef.current > 0,
+        onMoveShouldSetPanResponder: () => durationRef.current > 0,
+        onMoveShouldSetPanResponderCapture: () => durationRef.current > 0,
+        onPanResponderGrant: (event) => {
+          const nextTime = getTimeFromLocationX(event.nativeEvent.locationX)
+          isScrubbingRef.current = true
+          setIsScrubbing(true)
+          setScrubTime(nextTime)
+        },
+        onPanResponderMove: (event) => {
+          const nextTime = getTimeFromLocationX(event.nativeEvent.locationX)
+          setScrubTime(nextTime)
+        },
+        onPanResponderRelease: (event) => {
+          const nextTime = getTimeFromLocationX(event.nativeEvent.locationX)
+          isScrubbingRef.current = false
+          setIsScrubbing(false)
+          seekTo(nextTime)
+        },
+        onPanResponderTerminate: () => {
+          isScrubbingRef.current = false
+          setIsScrubbing(false)
+        },
+      }),
+    [seekTo]
+  )
+
   const handleTogglePlay = () => {
     if (!videoSource || !isActive || !isFocused) {
       return
     }
     setIsUserPaused((prev) => !prev)
   }
+
+  const displayedTime = isScrubbing ? scrubTime : currentTime
+  const progressRatio = duration > 0 ? Math.max(0, Math.min(1, displayedTime / duration)) : 0
+  const progressPercent = `${progressRatio * 100}%`
 
   const isLiked = Boolean(item?.is_liked)
   const likeCount = typeof item?.like_count === 'number' ? item.like_count : 0
@@ -87,32 +234,32 @@ export default function FeedVideoItem({
         {isActive && isUserPaused ? (
           <View style={styles.playOverlay} pointerEvents="none">
             <View style={styles.playCircle}>
-              <Ionicons name="play" size={38} color="#FFFFFF" style={styles.playIcon} />
+              <Ionicons name="play" size={40} color="#FFFFFF" style={styles.playIcon} />
             </View>
           </View>
         ) : null}
       </Pressable>
 
-      <View style={styles.reactionPanel}>
+      <View style={styles.reactionPanel} pointerEvents="box-none">
         {isOwnProject ? (
           <View
             style={[styles.reactionButton, styles.readOnlyReaction]}
             accessibilityLabel={`${likeCount} likes`}
           >
-            <Ionicons name="heart-outline" size={30} color="rgba(255, 255, 255, 0.65)" />
+            <Ionicons name="heart-outline" size={32} color="rgba(255, 255, 255, 0.7)" />
             <Text style={[styles.reactionCount, styles.readOnlyCount]}>{likeCount}</Text>
           </View>
         ) : (
           <Pressable
             onPress={() => onToggleLike(item)}
-            hitSlop={8}
+            hitSlop={10}
             style={styles.reactionButton}
             accessibilityRole="button"
             accessibilityLabel={isLiked ? 'Unlike project' : 'Like project'}
           >
             <Ionicons
               name={isLiked ? 'heart' : 'heart-outline'}
-              size={30}
+              size={32}
               color={isLiked ? '#FF3B5C' : '#FFFFFF'}
             />
             <Text style={styles.reactionCount}>{likeCount}</Text>
@@ -121,18 +268,18 @@ export default function FeedVideoItem({
 
         <Pressable
           onPress={() => onOpenComments(item)}
-          hitSlop={8}
+          hitSlop={10}
           style={styles.reactionButton}
           accessibilityRole="button"
           accessibilityLabel="Open comments"
         >
-          <Ionicons name="chatbubble-outline" size={28} color="#FFFFFF" />
+          <Ionicons name="chatbubble-outline" size={30} color="#FFFFFF" />
           <Text style={styles.reactionCount}>{commentCount}</Text>
         </Pressable>
       </View>
 
-      <View style={styles.scrim} pointerEvents="none">
-        <View style={styles.overlayContent}>
+      <View style={styles.scrim}>
+        <View style={styles.overlayContent} pointerEvents="none">
           <View style={styles.metaRow}>
             <Text style={styles.username} numberOfLines={1}>
               @{item?.username || 'developer'}
@@ -156,6 +303,53 @@ export default function FeedVideoItem({
             </Text>
           ) : null}
         </View>
+
+        {videoSource ? (
+          <View style={styles.seekSection}>
+            <View
+              style={styles.scrubTouchArea}
+              onLayout={(event) => {
+                barWidthRef.current = event.nativeEvent.layout.width
+              }}
+              {...panResponder.panHandlers}
+            >
+              <View style={styles.scrubTrack} pointerEvents="none">
+                <View style={[styles.scrubFill, { width: progressPercent }]} />
+                <View style={[styles.scrubThumb, { left: progressPercent }]} />
+              </View>
+            </View>
+
+            <View style={styles.controlsRow}>
+              <Text style={styles.timeText}>{formatTime(displayedTime)}</Text>
+
+              <View style={styles.skipButtons}>
+                <Pressable
+                  onPress={() => handleSkip(-SEEK_STEP_SECONDS)}
+                  hitSlop={8}
+                  style={styles.skipButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rewind ${SEEK_STEP_SECONDS} seconds`}
+                >
+                  <Ionicons name="play-back" size={16} color="#FFFFFF" />
+                  <Text style={styles.skipLabel}>-{SEEK_STEP_SECONDS}s</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => handleSkip(SEEK_STEP_SECONDS)}
+                  hitSlop={8}
+                  style={styles.skipButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Forward ${SEEK_STEP_SECONDS} seconds`}
+                >
+                  <Text style={styles.skipLabel}>+{SEEK_STEP_SECONDS}s</Text>
+                  <Ionicons name="play-forward" size={16} color="#FFFFFF" />
+                </Pressable>
+              </View>
+
+              <Text style={styles.timeText}>{formatTime(duration)}</Text>
+            </View>
+          </View>
+        ) : null}
       </View>
     </View>
   )
@@ -175,14 +369,17 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 4,
   },
   playCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
   },
   playIcon: {
     marginLeft: 4,
@@ -190,23 +387,25 @@ const styles = StyleSheet.create({
   reactionPanel: {
     position: 'absolute',
     right: spacing.md,
-    bottom: 128,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: spacing.lg,
-    zIndex: 2,
+    gap: spacing.xl,
+    zIndex: 5,
   },
   reactionButton: {
     alignItems: 'center',
     gap: 4,
   },
   readOnlyReaction: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
   reactionCount: {
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
-    textShadowColor: 'rgba(0, 0, 0, 0.7)',
+    textShadowColor: 'rgba(0, 0, 0, 0.75)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
@@ -218,13 +417,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.48)',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.md,
+    zIndex: 3,
   },
   overlayContent: {
-    maxWidth: '80%',
+    maxWidth: '82%',
   },
   metaRow: {
     flexDirection: 'row',
@@ -259,5 +459,63 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.9)',
     fontSize: 13,
     lineHeight: 18,
+  },
+  seekSection: {
+    marginTop: spacing.sm,
+  },
+  scrubTouchArea: {
+    height: 26,
+    justifyContent: 'center',
+  },
+  scrubTrack: {
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
+    justifyContent: 'center',
+  },
+  scrubFill: {
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.primary,
+  },
+  scrubThumb: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginLeft: -6,
+    backgroundColor: '#FFFFFF',
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
+  },
+  timeText: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    minWidth: 38,
+  },
+  skipButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  skipButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  skipLabel: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 })
