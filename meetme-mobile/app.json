@@ -29,7 +29,15 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow meetMe to access your media library to select demo videos.",
+          "cameraPermission": "Allow meetMe to access your camera to record project demos.",
+          "microphonePermission": "Allow meetMe to access your microphone when recording demo videos."
+        }
+      ]
     ],
     "extra": {
       "eas": {

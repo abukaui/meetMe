@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 import * as ImagePicker from 'expo-image-picker'
 import AppButton from '../../../components/AppButton'
 import AppInput from '../../../components/AppInput'
@@ -38,6 +39,20 @@ export default function CreateProjectScreen({ navigation }) {
     }
   }
 
+  const setSelectedVideo = (asset) => {
+    uploadedMediaRef.current = null
+    draftProjectIdRef.current = null
+    setVideoAsset(asset)
+    clearFieldError('video')
+  }
+
+  const handleRemoveVideo = () => {
+    if (isSubmitting) return
+    uploadedMediaRef.current = null
+    draftProjectIdRef.current = null
+    setVideoAsset(null)
+  }
+
   const handlePickVideo = async () => {
     if (isSubmitting) return
     setSubmitError(null)
@@ -45,7 +60,10 @@ export default function CreateProjectScreen({ navigation }) {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
       if (!permission.granted) {
-        setSubmitError('Media library permission is required to pick a video.')
+        const message = permission.canAskAgain
+          ? 'Media library permission is required to pick a video.'
+          : 'Media library permission is denied. Enable it in your device Settings to pick a video.'
+        setSubmitError(message)
         return
       }
 
@@ -59,12 +77,43 @@ export default function CreateProjectScreen({ navigation }) {
         return
       }
 
-      uploadedMediaRef.current = null
-      draftProjectIdRef.current = null
-      setVideoAsset(result.assets[0])
-      clearFieldError('video')
+      setSelectedVideo(result.assets[0])
     } catch (error) {
       setSubmitError(getErrorMessage(error, 'Failed to pick video.'))
+    }
+  }
+
+  const handleRecordVideo = async () => {
+    if (isSubmitting) return
+    setSubmitError(null)
+
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync()
+      if (!permission.granted) {
+        const message = permission.canAskAgain
+          ? 'Camera permission is required to record a video.'
+          : 'Camera permission is denied. Enable it in your device Settings to record a video.'
+        setSubmitError(message)
+        return
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['videos'],
+        videoMaxDuration: 60,
+        quality: 1,
+      })
+
+      if (result.canceled || !result.assets?.length) {
+        return
+      }
+
+      setSelectedVideo(result.assets[0])
+    } catch (error) {
+      const message = getErrorMessage(
+        error,
+        'Camera is not available on this device. Use Choose File instead.'
+      )
+      setSubmitError(message)
     }
   }
 
@@ -152,6 +201,11 @@ export default function CreateProjectScreen({ navigation }) {
     return `${seconds}s`
   }
 
+  const formatFileSize = (bytes) => {
+    if (!bytes || typeof bytes !== 'number') return null
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
+
   return (
     <ScreenContainer edges={['bottom']}>
       <View style={styles.header}>
@@ -233,22 +287,59 @@ export default function CreateProjectScreen({ navigation }) {
 
         <View style={styles.section}>
           <Text style={styles.label}>Demo Video (max 60s)</Text>
-          <AppButton
-            title={videoAsset ? 'Change Video' : 'Pick Video'}
-            onPress={handlePickVideo}
-            variant="secondary"
-            disabled={isSubmitting}
-          />
+          <View style={styles.videoActionsRow}>
+            <Pressable
+              onPress={handleRecordVideo}
+              disabled={isSubmitting}
+              style={[styles.videoSourceBtn, isSubmitting && styles.disabledChip]}
+              accessibilityRole="button"
+              accessibilityLabel="Record video with camera"
+            >
+              <Ionicons name="videocam-outline" size={20} color={colors.primary} />
+              <Text style={styles.videoSourceText}>Record Video</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handlePickVideo}
+              disabled={isSubmitting}
+              style={[styles.videoSourceBtn, isSubmitting && styles.disabledChip]}
+              accessibilityRole="button"
+              accessibilityLabel="Choose video from files"
+            >
+              <Ionicons name="folder-open-outline" size={20} color={colors.primary} />
+              <Text style={styles.videoSourceText}>Choose File</Text>
+            </Pressable>
+          </View>
+
           {videoAsset ? (
             <View style={styles.videoMeta}>
-              <Text style={styles.videoFileName} numberOfLines={1}>
-                Selected: {videoAsset.fileName || 'demo.mp4'}
-              </Text>
-              {formatDuration(videoAsset.duration) ? (
-                <Text style={styles.videoDuration}>
-                  Duration: {formatDuration(videoAsset.duration)}
+              <View style={styles.videoMetaInfo}>
+                <Text style={styles.videoFileName} numberOfLines={1}>
+                  {videoAsset.fileName || 'demo.mp4'}
                 </Text>
-              ) : null}
+                <Text style={styles.videoDuration}>
+                  {[
+                    formatDuration(videoAsset.duration)
+                      ? `Duration: ${formatDuration(videoAsset.duration)}`
+                      : null,
+                    formatFileSize(videoAsset.fileSize)
+                      ? `Size: ${formatFileSize(videoAsset.fileSize)}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'Video ready to upload'}
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={handleRemoveVideo}
+                disabled={isSubmitting}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Remove selected video"
+              >
+                <Text style={styles.removeVideoText}>Remove</Text>
+              </Pressable>
             </View>
           ) : null}
           {fieldErrors.video ? (
@@ -328,20 +419,55 @@ const styles = StyleSheet.create({
   categoryChipTextSelected: {
     color: colors.primary,
   },
+  videoActionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  videoSourceBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: spacing.sm,
+  },
+  videoSourceText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primary,
+  },
   videoMeta: {
     marginTop: spacing.sm,
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.sm,
     padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  videoMetaInfo: {
+    flex: 1,
   },
   videoFileName: {
     ...typography.caption,
+    fontWeight: '600',
     color: colors.text,
   },
   videoDuration: {
     fontSize: 12,
     color: colors.textMuted,
     marginTop: 2,
+  },
+  removeVideoText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.danger,
   },
   uploadingBox: {
     minHeight: 110,
