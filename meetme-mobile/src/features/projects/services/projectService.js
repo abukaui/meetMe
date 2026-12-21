@@ -33,7 +33,17 @@ export const publishProject = async (projectId) => {
   return project
 }
 
+export const fetchDeveloperProjects = async (userId) => {
+  const response = await apiClient.get(ENDPOINTS.PROJECTS.BY_DEVELOPER(userId))
+  const projects = response?.data?.data?.projects
+  if (!Array.isArray(projects)) {
+    throw new Error('Unexpected server response while loading projects.')
+  }
+  return projects
+}
+
 export default {
   createProject,
   publishProject,
+  fetchDeveloperProjects,
 }

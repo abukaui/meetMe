@@ -38,6 +38,7 @@ export const ENDPOINTS = {
   PROJECTS: {
     BASE: '/api/projects',
     BY_ID: (id) => `/api/projects/${id}`,
+    BY_DEVELOPER: (userId) => `/api/projects/developer/${userId}`,
   },
   INTERACTIONS: {
     LIKE: (projectId) => `/api/interactions/like/${projectId}`,
@@ -52,6 +53,7 @@ export const ENDPOINTS = {
   },
   ANNOUNCEMENTS: {
     BASE: '/api/announcements',
+    BY_INVESTOR: (userId) => `/api/announcements/investor/${userId}`,
   },
 }
 

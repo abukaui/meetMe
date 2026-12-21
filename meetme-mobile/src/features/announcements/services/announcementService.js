@@ -31,7 +31,17 @@ export const createAnnouncement = async ({
   return announcement
 }
 
+export const fetchInvestorAnnouncements = async (userId) => {
+  const response = await apiClient.get(ENDPOINTS.ANNOUNCEMENTS.BY_INVESTOR(userId))
+  const announcements = response?.data?.data?.announcements
+  if (!Array.isArray(announcements)) {
+    throw new Error('Unexpected server response while loading announcements.')
+  }
+  return announcements
+}
+
 export default {
   fetchAnnouncements,
   createAnnouncement,
+  fetchInvestorAnnouncements,
 }
