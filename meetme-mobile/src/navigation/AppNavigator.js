@@ -74,15 +74,6 @@ function MainTabsContent() {
               />
             )
           }
-          if (route.name === 'Messages') {
-            return (
-              <Ionicons
-                name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
-                size={22}
-                color={color}
-              />
-            )
-          }
           if (route.name === 'Profile') {
             return (
               <Ionicons
@@ -140,14 +131,6 @@ function MainTabsContent() {
         />
       ) : null}
 
-      {isAuthenticated ? (
-        <Tab.Screen
-          name="Messages"
-          component={ConversationsScreen}
-          options={{ title: 'Messages', tabBarLabel: 'Messages' }}
-        />
-      ) : null}
-
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
@@ -197,6 +180,20 @@ export default function AppNavigator() {
           options={{
             headerShown: true,
             title: 'Edit Contact Info',
+            headerStyle: { backgroundColor: colors.surface },
+            headerTitleStyle: { fontWeight: '700', color: colors.text },
+            headerShadowVisible: false,
+          }}
+        />
+      ) : null}
+
+      {isAuthenticated ? (
+        <Stack.Screen
+          name="Conversations"
+          component={ConversationsScreen}
+          options={{
+            headerShown: true,
+            title: 'Messages',
             headerStyle: { backgroundColor: colors.surface },
             headerTitleStyle: { fontWeight: '700', color: colors.text },
             headerShadowVisible: false,

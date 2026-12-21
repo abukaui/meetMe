@@ -210,6 +210,18 @@ export default function ProfileScreen({ navigation }) {
             </Pressable>
           ) : null}
 
+          <Pressable
+            onPress={() => navigation.navigate('Conversations')}
+            style={styles.secondaryActionBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Open messages"
+          >
+            <View style={styles.iconBtnContent}>
+              <Ionicons name="chatbubbles-outline" size={16} color={colors.text} />
+              <Text style={styles.secondaryActionText}>Messages</Text>
+            </View>
+          </Pressable>
+
           <Pressable onPress={handleLogout} style={styles.secondaryActionBtn}>
             <Text style={styles.secondaryActionText}>Sign Out</Text>
           </Pressable>
@@ -558,6 +570,7 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
@@ -589,6 +602,11 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 14,
     fontWeight: '600',
+  },
+  iconBtnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   contactSection: {
     marginTop: spacing.sm,

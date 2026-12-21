@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,7 +13,7 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect } from '@react-navigation/native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import ErrorBanner from '../../../components/ErrorBanner'
 import LoadingState from '../../../components/LoadingState'
 import useAuth from '../../../hooks/useAuth'
@@ -32,6 +33,7 @@ const formatBubbleTime = (isoDate) => {
 export default function ChatScreen({ route }) {
   const { conversationId, otherUsername } = route?.params || {}
   const { user } = useAuth()
+  const insets = useSafeAreaInsets()
 
   const [messages, setMessages] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -39,10 +41,45 @@ export default function ChatScreen({ route }) {
   const [sendError, setSendError] = useState(null)
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [androidKeyboardOffset, setAndroidKeyboardOffset] = useState(0)
 
   const listRef = useRef(null)
   const prevCountRef = useRef(0)
   const isSendingRef = useRef(false)
+  const baseHeightRef = useRef(0)
+  const currentHeightRef = useRef(0)
+  const isKeyboardVisibleRef = useRef(false)
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined
+
+    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
+      isKeyboardVisibleRef.current = true
+      const kbHeight = event?.endCoordinates?.height || 0
+      requestAnimationFrame(() => {
+        const shrink =
+          baseHeightRef.current > 0 && currentHeightRef.current > 0
+            ? baseHeightRef.current - currentHeightRef.current
+            : 0
+        if (shrink > kbHeight * 0.4) {
+          setAndroidKeyboardOffset(0)
+        } else {
+          setAndroidKeyboardOffset(Math.max(0, kbHeight - insets.bottom))
+        }
+        listRef.current?.scrollToEnd({ animated: true })
+      })
+    })
+
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      isKeyboardVisibleRef.current = false
+      setAndroidKeyboardOffset(0)
+    })
+
+    return () => {
+      showSub.remove()
+      hideSub.remove()
+    }
+  }, [insets.bottom])
 
   const fetchMessages = useCallback(
     async ({ silent = false } = {}) => {
@@ -170,10 +207,25 @@ export default function ChatScreen({ route }) {
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.root}>
+    <SafeAreaView
+      edges={['bottom']}
+      style={[
+        styles.root,
+        Platform.OS === 'android' && androidKeyboardOffset > 0
+          ? { paddingBottom: androidKeyboardOffset }
+          : null,
+      ]}
+      onLayout={(event) => {
+        const nextHeight = event.nativeEvent.layout.height
+        currentHeightRef.current = nextHeight
+        if (!isKeyboardVisibleRef.current && nextHeight > baseHeightRef.current) {
+          baseHeightRef.current = nextHeight
+        }
+      }}
+    >
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
         {sendError ? (

@@ -1,21 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import AppButton from '../../../components/AppButton'
 import ErrorBanner from '../../../components/ErrorBanner'
 import LoadingState from '../../../components/LoadingState'
 import ScreenContainer from '../../../components/ScreenContainer'
+import useAuth from '../../../hooks/useAuth'
 import { colors, radius, shadows, spacing, typography } from '../../../theme'
 import { getErrorMessage } from '../../../utils/error'
+import messageService from '../../messages/services/messageService'
 import profileService, { normalizeSafeUrl } from '../services/profileService'
 
-export default function DeveloperCardScreen({ route }) {
+export default function DeveloperCardScreen({ route, navigation }) {
   const userId = route?.params?.userId
+  const { user, isAuthenticated } = useAuth()
 
   const [developer, setDeveloper] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [linkError, setLinkError] = useState(null)
+  const [isStartingChat, setIsStartingChat] = useState(false)
 
   const loadDeveloper = useCallback(async () => {
     if (!userId) {
@@ -77,7 +81,33 @@ export default function DeveloperCardScreen({ route }) {
     )
   }
 
+  const handleMessage = async () => {
+    setLinkError(null)
+    if (!isAuthenticated) {
+      navigation.navigate('Login')
+      return
+    }
+    if (!developer?.id || developer.id === user?.id || isStartingChat) {
+      return
+    }
+
+    setIsStartingChat(true)
+    try {
+      const conversationId = await messageService.startConversation(developer.id)
+      navigation.navigate('Chat', {
+        conversationId,
+        otherUsername: developer.username,
+        otherUserId: developer.id,
+      })
+    } catch (error) {
+      setLinkError(getErrorMessage(error, 'Could not start conversation.'))
+    } finally {
+      setIsStartingChat(false)
+    }
+  }
+
   const profile = developer.profile || {}
+  const isOwnCard = Boolean(user && developer.id === user.id)
   const skills = Array.isArray(profile.skills) ? profile.skills.filter(Boolean) : []
   const githubLink = normalizeSafeUrl(profile.github_url)
   const portfolioLink = normalizeSafeUrl(profile.portfolio_url)
@@ -104,6 +134,23 @@ export default function DeveloperCardScreen({ route }) {
 
           {profile.headline ? (
             <Text style={styles.headline}>{profile.headline}</Text>
+          ) : null}
+
+          {!isOwnCard ? (
+            <Pressable
+              onPress={handleMessage}
+              disabled={isStartingChat}
+              style={[styles.messageBtn, isStartingChat && styles.messageBtnDisabled]}
+              accessibilityRole="button"
+              accessibilityLabel={`Message ${developer.username || 'developer'}`}
+            >
+              {isStartingChat ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="chatbubble-ellipses-outline" size={18} color="#FFFFFF" />
+              )}
+              <Text style={styles.messageBtnText}>Message</Text>
+            </Pressable>
           ) : null}
         </View>
 
@@ -235,6 +282,25 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
     marginTop: spacing.sm,
+  },
+  messageBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: spacing.md,
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: 10,
+    borderRadius: radius.full,
+  },
+  messageBtnDisabled: {
+    opacity: 0.65,
+  },
+  messageBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
   section: {
     marginTop: spacing.lg,

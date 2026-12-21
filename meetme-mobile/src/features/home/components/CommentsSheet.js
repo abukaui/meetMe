@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,7 +13,7 @@ import {
   View,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import AppButton from '../../../components/AppButton'
 import ErrorBanner from '../../../components/ErrorBanner'
 import useAuth from '../../../hooks/useAuth'
@@ -28,6 +29,7 @@ export default function CommentsSheet({
   onCommentCountChange,
 }) {
   const { user, isAuthenticated } = useAuth()
+  const insets = useSafeAreaInsets()
   const projectId = project?.id
 
   const [comments, setComments] = useState([])
@@ -37,6 +39,41 @@ export default function CommentsSheet({
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [androidKeyboardOffset, setAndroidKeyboardOffset] = useState(0)
+
+  const baseHeightRef = useRef(0)
+  const currentHeightRef = useRef(0)
+  const isKeyboardVisibleRef = useRef(false)
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined
+
+    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
+      isKeyboardVisibleRef.current = true
+      const kbHeight = event?.endCoordinates?.height || 0
+      requestAnimationFrame(() => {
+        const shrink =
+          baseHeightRef.current > 0 && currentHeightRef.current > 0
+            ? baseHeightRef.current - currentHeightRef.current
+            : 0
+        if (shrink > kbHeight * 0.4) {
+          setAndroidKeyboardOffset(0)
+        } else {
+          setAndroidKeyboardOffset(Math.max(0, kbHeight - insets.bottom))
+        }
+      })
+    })
+
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      isKeyboardVisibleRef.current = false
+      setAndroidKeyboardOffset(0)
+    })
+
+    return () => {
+      showSub.remove()
+      hideSub.remove()
+    }
+  }, [insets.bottom])
 
   const loadComments = useCallback(async () => {
     if (!projectId) return
@@ -172,11 +209,25 @@ export default function CommentsSheet({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop}>
+      <View
+        style={[
+          styles.backdrop,
+          Platform.OS === 'android' && androidKeyboardOffset > 0
+            ? { paddingBottom: androidKeyboardOffset }
+            : null,
+        ]}
+        onLayout={(event) => {
+          const nextHeight = event.nativeEvent.layout.height
+          currentHeightRef.current = nextHeight
+          if (!isKeyboardVisibleRef.current && nextHeight > baseHeightRef.current) {
+            baseHeightRef.current = nextHeight
+          }
+        }}
+      >
         <Pressable style={styles.backdropTouch} onPress={onClose} />
 
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.keyboardContainer}
         >
           <SafeAreaView edges={['bottom']} style={styles.sheet}>
