@@ -39,6 +39,11 @@ export const ENDPOINTS = {
     BASE: '/api/projects',
     BY_ID: (id) => `/api/projects/${id}`,
   },
+  INTERACTIONS: {
+    LIKE: (projectId) => `/api/interactions/like/${projectId}`,
+    COMMENTS: (projectId) => `/api/interactions/comment/${projectId}`,
+    DELETE_COMMENT: (commentId) => `/api/interactions/comment/${commentId}`,
+  },
 }
 
 export const PROJECT_CATEGORIES = [

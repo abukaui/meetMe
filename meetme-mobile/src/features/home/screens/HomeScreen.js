@@ -7,17 +7,21 @@ import {
   Text,
   View,
 } from 'react-native'
+import { useNavigation } from '@react-navigation/native'
 import AppButton from '../../../components/AppButton'
 import ErrorBanner from '../../../components/ErrorBanner'
 import LoadingState from '../../../components/LoadingState'
 import useAuth from '../../../hooks/useAuth'
 import { colors, radius, spacing, typography } from '../../../theme'
 import { getErrorMessage } from '../../../utils/error'
+import CommentsSheet from '../components/CommentsSheet'
 import FeedVideoItem from '../components/FeedVideoItem'
 import feedService from '../services/feedService'
+import interactionService from '../services/interactionService'
 
 export default function HomeScreen({ route }) {
-  const { isAuthenticated } = useAuth()
+  const navigation = useNavigation()
+  const { user, isAuthenticated } = useAuth()
   const refreshAt = route?.params?.refreshAt
 
   const [projects, setProjects] = useState([])
@@ -27,10 +31,13 @@ export default function HomeScreen({ route }) {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [feedError, setFeedError] = useState(null)
+  const [actionError, setActionError] = useState(null)
   const [containerHeight, setContainerHeight] = useState(0)
   const [activeIndex, setActiveIndex] = useState(0)
+  const [commentProjectId, setCommentProjectId] = useState(null)
 
   const isLoadingMoreRef = useRef(false)
+  const pendingLikesRef = useRef(new Set())
   const viewabilityConfigRef = useRef({
     itemVisiblePercentThreshold: 80,
   })
@@ -47,6 +54,7 @@ export default function HomeScreen({ route }) {
       setIsLoading(true)
     }
     setFeedError(null)
+    setActionError(null)
 
     try {
       const data = await feedService.fetchFeed()
@@ -98,15 +106,102 @@ export default function HomeScreen({ route }) {
     }
   }, [])
 
+  const handleToggleLike = useCallback(
+    async (project) => {
+      if (!isAuthenticated) {
+        navigation.navigate('Login')
+        return
+      }
+
+      if (!project?.id || pendingLikesRef.current.has(project.id)) {
+        return
+      }
+
+      const wasLiked = Boolean(project.is_liked)
+      const previousCount = typeof project.like_count === 'number' ? project.like_count : 0
+      const nextLiked = !wasLiked
+      const nextCount = Math.max(0, previousCount + (nextLiked ? 1 : -1))
+
+      pendingLikesRef.current.add(project.id)
+      setActionError(null)
+
+      // Optimistic update stored in HomeScreen's projects array
+      setProjects((prev) =>
+        prev.map((item) =>
+          item.id === project.id
+            ? { ...item, is_liked: nextLiked, like_count: nextCount }
+            : item
+        )
+      )
+
+      try {
+        if (nextLiked) {
+          await interactionService.likeProject(project.id)
+        } else {
+          await interactionService.unlikeProject(project.id)
+        }
+      } catch (error) {
+        // Roll back on failure
+        setProjects((prev) =>
+          prev.map((item) =>
+            item.id === project.id
+              ? { ...item, is_liked: wasLiked, like_count: previousCount }
+              : item
+          )
+        )
+        setActionError(getErrorMessage(error, 'Could not update like.'))
+      } finally {
+        pendingLikesRef.current.delete(project.id)
+      }
+    },
+    [isAuthenticated, navigation]
+  )
+
+  const handleOpenComments = useCallback((project) => {
+    if (!project?.id) return
+    setActionError(null)
+    setCommentProjectId(project.id)
+  }, [])
+
+  const handleCloseComments = useCallback(() => {
+    setCommentProjectId(null)
+  }, [])
+
+  const handleLoginFromComments = useCallback(() => {
+    setCommentProjectId(null)
+    navigation.navigate('Login')
+  }, [navigation])
+
+  const handleCommentCountChange = useCallback((projectId, delta) => {
+    setProjects((prev) =>
+      prev.map((item) =>
+        item.id === projectId
+          ? {
+              ...item,
+              comment_count: Math.max(0, (item.comment_count || 0) + delta),
+            }
+          : item
+      )
+    )
+  }, [])
+
+  const isCommentsOpen = Boolean(commentProjectId)
+  const activeCommentProject = commentProjectId
+    ? projects.find((item) => item.id === commentProjectId) || null
+    : null
+
   const renderItem = useCallback(
     ({ item, index }) => (
       <FeedVideoItem
         item={item}
         height={containerHeight}
-        isActive={index === activeIndex}
+        isActive={index === activeIndex && !isCommentsOpen}
+        isOwnProject={Boolean(user && item.developer_id === user.id)}
+        onToggleLike={handleToggleLike}
+        onOpenComments={handleOpenComments}
       />
     ),
-    [containerHeight, activeIndex]
+    [containerHeight, activeIndex, isCommentsOpen, user, handleToggleLike, handleOpenComments]
   )
 
   const renderEmpty = () => {
@@ -150,6 +245,8 @@ export default function HomeScreen({ route }) {
     )
   }
 
+  const bannerMessage = actionError || (projects.length > 0 ? feedError : null)
+
   return (
     <View style={styles.root} onLayout={handleLayout}>
       {isLoading ? (
@@ -182,11 +279,25 @@ export default function HomeScreen({ route }) {
             }
           />
 
-          {feedError && projects.length > 0 ? (
+          {bannerMessage ? (
             <View style={styles.errorOverlay}>
-              <ErrorBanner message={feedError} onDismiss={() => setFeedError(null)} />
+              <ErrorBanner
+                message={bannerMessage}
+                onDismiss={() => {
+                  setActionError(null)
+                  setFeedError(null)
+                }}
+              />
             </View>
           ) : null}
+
+          <CommentsSheet
+            visible={isCommentsOpen}
+            project={activeCommentProject}
+            onClose={handleCloseComments}
+            onLoginPress={handleLoginFromComments}
+            onCommentCountChange={handleCommentCountChange}
+          />
         </>
       ) : null}
     </View>
@@ -243,5 +354,6 @@ const styles = StyleSheet.create({
     top: spacing.md,
     left: spacing.md,
     right: spacing.md,
+    zIndex: 10,
   },
 })

@@ -1,26 +1,23 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useIsFocused } from '@react-navigation/native'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { radius, spacing } from '../../../theme'
 
-export const getOptimizedVideoUrl = (videoUrl) => {
-  if (!videoUrl || typeof videoUrl !== 'string') {
-    return null
-  }
-  if (videoUrl.includes('/video/upload/')) {
-    return videoUrl.replace('/video/upload/', '/video/upload/q_auto,w_720/')
-  }
-  return videoUrl
-}
-
-export default function FeedVideoItem({ item, height, isActive }) {
+export default function FeedVideoItem({
+  item,
+  height,
+  isActive,
+  isOwnProject,
+  onToggleLike,
+  onOpenComments,
+}) {
   const isFocused = useIsFocused()
   const [isUserPaused, setIsUserPaused] = useState(false)
   const [hasFirstFrame, setHasFirstFrame] = useState(false)
 
-  const videoSource = useMemo(() => getOptimizedVideoUrl(item?.video_url), [item?.video_url])
+  const videoSource = item?.video_url || null
 
   const player = useVideoPlayer(videoSource, (instance) => {
     instance.loop = true
@@ -60,6 +57,10 @@ export default function FeedVideoItem({ item, height, isActive }) {
     setIsUserPaused((prev) => !prev)
   }
 
+  const isLiked = Boolean(item?.is_liked)
+  const likeCount = typeof item?.like_count === 'number' ? item.like_count : 0
+  const commentCount = typeof item?.comment_count === 'number' ? item.comment_count : 0
+
   return (
     <View style={[styles.container, { height }]}>
       <Pressable style={styles.mediaArea} onPress={handleTogglePlay}>
@@ -91,6 +92,36 @@ export default function FeedVideoItem({ item, height, isActive }) {
           </View>
         ) : null}
       </Pressable>
+
+      <View style={styles.reactionPanel}>
+        {!isOwnProject ? (
+          <Pressable
+            onPress={() => onToggleLike(item)}
+            hitSlop={8}
+            style={styles.reactionButton}
+            accessibilityRole="button"
+            accessibilityLabel={isLiked ? 'Unlike project' : 'Like project'}
+          >
+            <Ionicons
+              name={isLiked ? 'heart' : 'heart-outline'}
+              size={30}
+              color={isLiked ? '#FF3B5C' : '#FFFFFF'}
+            />
+            <Text style={styles.reactionCount}>{likeCount}</Text>
+          </Pressable>
+        ) : null}
+
+        <Pressable
+          onPress={() => onOpenComments(item)}
+          hitSlop={8}
+          style={styles.reactionButton}
+          accessibilityRole="button"
+          accessibilityLabel="Open comments"
+        >
+          <Ionicons name="chatbubble-outline" size={28} color="#FFFFFF" />
+          <Text style={styles.reactionCount}>{commentCount}</Text>
+        </Pressable>
+      </View>
 
       <View style={styles.scrim} pointerEvents="none">
         <View style={styles.overlayContent}>
@@ -148,6 +179,26 @@ const styles = StyleSheet.create({
   playIcon: {
     marginLeft: 4,
   },
+  reactionPanel: {
+    position: 'absolute',
+    right: spacing.md,
+    bottom: 128,
+    alignItems: 'center',
+    gap: spacing.lg,
+    zIndex: 2,
+  },
+  reactionButton: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  reactionCount: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+    textShadowColor: 'rgba(0, 0, 0, 0.7)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   scrim: {
     position: 'absolute',
     left: 0,
@@ -159,7 +210,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   overlayContent: {
-    maxWidth: '88%',
+    maxWidth: '80%',
   },
   metaRow: {
     flexDirection: 'row',
