@@ -94,7 +94,15 @@ export default function FeedVideoItem({
       </Pressable>
 
       <View style={styles.reactionPanel}>
-        {!isOwnProject ? (
+        {isOwnProject ? (
+          <View
+            style={[styles.reactionButton, styles.readOnlyReaction]}
+            accessibilityLabel={`${likeCount} likes`}
+          >
+            <Ionicons name="heart-outline" size={30} color="rgba(255, 255, 255, 0.65)" />
+            <Text style={[styles.reactionCount, styles.readOnlyCount]}>{likeCount}</Text>
+          </View>
+        ) : (
           <Pressable
             onPress={() => onToggleLike(item)}
             hitSlop={8}
@@ -109,7 +117,7 @@ export default function FeedVideoItem({
             />
             <Text style={styles.reactionCount}>{likeCount}</Text>
           </Pressable>
-        ) : null}
+        )}
 
         <Pressable
           onPress={() => onOpenComments(item)}
@@ -191,6 +199,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  readOnlyReaction: {
+    opacity: 0.7,
+  },
   reactionCount: {
     color: '#FFFFFF',
     fontSize: 12,
@@ -198,6 +209,9 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0, 0, 0, 0.7)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
+  },
+  readOnlyCount: {
+    color: 'rgba(255, 255, 255, 0.85)',
   },
   scrim: {
     position: 'absolute',
