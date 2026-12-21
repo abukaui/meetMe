@@ -60,10 +60,18 @@ const getInvestorAnnouncements = catchAsync(
   }
 )
 
+const listAnnouncements = catchAsync(
+  async (req, res, next) => {
+    const announcements = await announcementService.listAnnouncements()
+    res.status(200).json({ data: { announcements } })
+  }
+)
+
 export default {
   createAnnouncement,
   getAnnouncement,
   updateAnnouncement,
   deleteAnnouncement,
-  getInvestorAnnouncements
+  getInvestorAnnouncements,
+  listAnnouncements
 }

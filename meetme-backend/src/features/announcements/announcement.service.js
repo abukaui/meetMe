@@ -74,10 +74,16 @@ const getInvestorAnnouncements = async (investorId) => {
   return announcements
 }
 
+const listAnnouncements = async () => {
+  const announcements = await announcementRepo.findOpenAnnouncements(20)
+  return announcements
+}
+
 export default {
   createAnnouncement,
   getAnnouncement,
   updateAnnouncement,
   deleteAnnouncement,
-  getInvestorAnnouncements
+  getInvestorAnnouncements,
+  listAnnouncements
 }

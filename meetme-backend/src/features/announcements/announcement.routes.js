@@ -18,6 +18,12 @@ router.post(
 )
 
 router.get(
+  '/',
+  optionalAuth,
+  announcementController.listAnnouncements
+)
+
+router.get(
   '/:id',
   optionalAuth,
   announcementController.getAnnouncement

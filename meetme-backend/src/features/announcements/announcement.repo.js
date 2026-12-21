@@ -76,10 +76,24 @@ const findAnnouncementsByInvestor = async (investorId) => {
   return result.rows
 }
 
+const findOpenAnnouncements = async (limit) => {
+  const result = await pool.query(
+    `SELECT a.*, u.username, u.avatar_url, u.full_name
+     FROM announcements a
+     JOIN users u ON u.id = a.investor_id
+     WHERE a.status = 'open'
+     ORDER BY a.created_at DESC, a.id DESC
+     LIMIT $1`,
+    [limit]
+  )
+  return result.rows
+}
+
 export default {
   createAnnouncement,
   findAnnouncementById,
   updateAnnouncement,
   deleteAnnouncement,
-  findAnnouncementsByInvestor
+  findAnnouncementsByInvestor,
+  findOpenAnnouncements
 }
