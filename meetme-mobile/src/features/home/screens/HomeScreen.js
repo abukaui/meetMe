@@ -23,6 +23,17 @@ import interactionService from '../services/interactionService'
 
 const ANNOUNCEMENT_INTERVAL = 4
 
+const shuffleItems = (list) => {
+  const result = [...list]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const temp = result[i]
+    result[i] = result[j]
+    result[j] = temp
+  }
+  return result
+}
+
 export default function HomeScreen({ route }) {
   const navigation = useNavigation()
   const { user, isAuthenticated } = useAuth()
@@ -55,7 +66,7 @@ export default function HomeScreen({ route }) {
   const loadAnnouncements = useCallback(async () => {
     try {
       const list = await announcementService.fetchAnnouncements()
-      setAnnouncements(list)
+      setAnnouncements(shuffleItems(list))
     } catch {
       // Silently ignore announcement failures so the video feed is never blocked.
       setAnnouncements([])
