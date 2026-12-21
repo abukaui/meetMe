@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
-import BrandLogo from '../components/BrandLogo'
 import AnnouncementsScreen from '../features/announcements/screens/AnnouncementsScreen'
 import CreateAnnouncementScreen from '../features/announcements/screens/CreateAnnouncementScreen'
 import LoginScreen from '../features/auth/screens/LoginScreen'
@@ -25,7 +24,6 @@ const Tab = createBottomTabNavigator()
 const TAB_GLYPHS = {
   Feed: '▶',
   Create: '+',
-  Profile: '●',
 }
 
 function MainTabsContent() {
@@ -72,6 +70,15 @@ function MainTabsContent() {
               />
             )
           }
+          if (route.name === 'Profile') {
+            return (
+              <Ionicons
+                name={focused ? 'person' : 'person-outline'}
+                size={22}
+                color={color}
+              />
+            )
+          }
           return (
             <Text style={[styles.tabIcon, { color }]}>
               {TAB_GLYPHS[route.name] || '•'}
@@ -86,12 +93,7 @@ function MainTabsContent() {
         options={{
           title: 'meetMe',
           tabBarLabel: 'Feed',
-          headerTitle: () => (
-            <View style={styles.headerBrand}>
-              <BrandLogo variant="mark" size={28} />
-              <Text style={styles.headerBrandText}>meetMe</Text>
-            </View>
-          ),
+          headerShown: false,
         }}
       />
 
@@ -172,16 +174,6 @@ export default function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  headerBrand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerBrandText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-  },
   tabIcon: {
     fontSize: 16,
     fontWeight: '700',

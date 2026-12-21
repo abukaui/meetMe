@@ -2,13 +2,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import AppButton from '../../../components/AppButton'
+import BrandLogo from '../../../components/BrandLogo'
 import ErrorBanner from '../../../components/ErrorBanner'
 import LoadingState from '../../../components/LoadingState'
 import useAuth from '../../../hooks/useAuth'
@@ -51,6 +56,10 @@ export default function HomeScreen({ route }) {
   const [containerHeight, setContainerHeight] = useState(0)
   const [activeIndex, setActiveIndex] = useState(0)
   const [commentProjectId, setCommentProjectId] = useState(null)
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const normalizedQuery = searchQuery.trim().replace(/^@+/, '').toLowerCase()
+  const isSearching = normalizedQuery.length > 0
 
   const isLoadingMoreRef = useRef(false)
   const pendingLikesRef = useRef(new Set())
@@ -84,7 +93,7 @@ export default function HomeScreen({ route }) {
 
     try {
       const data = await feedService.fetchFeed()
-      setProjects(data.projects)
+      setProjects(shuffleItems(data.projects))
       setNextCursor(data.pagination.nextCursor)
       setHasMore(Boolean(data.pagination.hasMore))
       setActiveIndex(0)
@@ -102,7 +111,14 @@ export default function HomeScreen({ route }) {
   }, [loadFeed, loadAnnouncements])
 
   const loadMore = useCallback(async () => {
-    if (!hasMore || !nextCursor || isLoading || isRefreshing || isLoadingMoreRef.current) {
+    if (
+      isSearching ||
+      !hasMore ||
+      !nextCursor ||
+      isLoading ||
+      isRefreshing ||
+      isLoadingMoreRef.current
+    ) {
       return
     }
 
@@ -111,9 +127,10 @@ export default function HomeScreen({ route }) {
 
     try {
       const data = await feedService.fetchFeed(nextCursor)
+      const shuffledPage = shuffleItems(data.projects)
       setProjects((prev) => {
         const seen = new Set(prev.map((item) => item.id))
-        const uniqueNext = data.projects.filter((item) => !seen.has(item.id))
+        const uniqueNext = shuffledPage.filter((item) => !seen.has(item.id))
         return [...prev, ...uniqueNext]
       })
       setNextCursor(data.pagination.nextCursor)
@@ -124,7 +141,7 @@ export default function HomeScreen({ route }) {
       isLoadingMoreRef.current = false
       setIsLoadingMore(false)
     }
-  }, [hasMore, nextCursor, isLoading, isRefreshing])
+  }, [isSearching, hasMore, nextCursor, isLoading, isRefreshing])
 
   useEffect(() => {
     loadAnnouncements()
@@ -134,7 +151,34 @@ export default function HomeScreen({ route }) {
     loadFeed()
   }, [loadFeed, isAuthenticated, refreshAt])
 
+  useEffect(() => {
+    setActiveIndex(0)
+  }, [normalizedQuery])
+
   const displayedItems = useMemo(() => {
+    if (isSearching) {
+      const items = []
+      for (const project of projects) {
+        if ((project.username || '').toLowerCase().includes(normalizedQuery)) {
+          items.push({
+            type: 'video',
+            key: project.id,
+            data: project,
+          })
+        }
+      }
+      for (const announcement of announcements) {
+        if ((announcement.username || '').toLowerCase().includes(normalizedQuery)) {
+          items.push({
+            type: 'announcement',
+            key: `ann-${announcement.id}`,
+            data: announcement,
+          })
+        }
+      }
+      return items
+    }
+
     const items = []
     let announcementIdx = 0
 
@@ -161,7 +205,7 @@ export default function HomeScreen({ route }) {
     }
 
     return items
-  }, [projects, announcements])
+  }, [projects, announcements, isSearching, normalizedQuery])
 
   const handleLayout = useCallback((event) => {
     const nextHeight = Math.round(event.nativeEvent.layout.height)
@@ -241,9 +285,9 @@ export default function HomeScreen({ route }) {
       prev.map((item) =>
         item.id === projectId
           ? {
-              ...item,
-              comment_count: Math.max(0, (item.comment_count || 0) + delta),
-            }
+            ...item,
+            comment_count: Math.max(0, (item.comment_count || 0) + delta),
+          }
           : item
       )
     )
@@ -300,6 +344,26 @@ export default function HomeScreen({ route }) {
       )
     }
 
+    if (isSearching) {
+      return (
+        <View style={[styles.emptyContainer, containerHeight ? { height: containerHeight } : null]}>
+          <View style={styles.emptyCard}>
+            <Ionicons name="search-outline" size={32} color={colors.textMuted} />
+            <Text style={styles.emptyTitle}>No matches for @{normalizedQuery}</Text>
+            <Text style={styles.emptySubtitle}>
+              Try another username or clear your search to see the full feed.
+            </Text>
+            <AppButton
+              title="Clear search"
+              onPress={() => setSearchQuery('')}
+              variant="secondary"
+              style={styles.retryButton}
+            />
+          </View>
+        </View>
+      )
+    }
+
     return (
       <View style={[styles.emptyContainer, containerHeight ? { height: containerHeight } : null]}>
         <View style={styles.emptyCard}>
@@ -324,64 +388,148 @@ export default function HomeScreen({ route }) {
   const bannerMessage = actionError || (projects.length > 0 ? feedError : null)
 
   return (
-    <View style={styles.root} onLayout={handleLayout}>
-      {isLoading ? (
-        <View style={styles.loaderContainer}>
-          <LoadingState message="Loading feed..." />
+    <View style={styles.root}>
+      <SafeAreaView edges={['top']} style={styles.topHeaderSafe}>
+        <View style={styles.topHeaderRow}>
+          <View style={styles.headerBrand}>
+            <BrandLogo variant="mark" size={28} />
+            <Text style={styles.headerBrandText}>meetMe</Text>
+          </View>
+
+          <View style={styles.searchInputRow}>
+            <Ionicons name="search-outline" size={16} color={colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="@username"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              accessibilityLabel="Filter feed by username"
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable
+                onPress={() => setSearchQuery('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Clear username search"
+              >
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-      ) : containerHeight > 0 ? (
-        <>
-          <FlatList
-            data={displayedItems}
-            keyExtractor={(entry) => entry.key}
-            renderItem={renderItem}
-            ListEmptyComponent={renderEmpty}
-            ListFooterComponent={renderFooter}
-            pagingEnabled
-            showsVerticalScrollIndicator={false}
-            windowSize={3}
-            initialNumToRender={1}
-            viewabilityConfig={viewabilityConfigRef.current}
-            onViewableItemsChanged={onViewableItemsChangedRef.current}
-            onEndReached={loadMore}
-            onEndReachedThreshold={0.5}
-            refreshControl={
-              <RefreshControl
-                refreshing={isRefreshing}
-                onRefresh={handleRefresh}
-                tintColor="#FFFFFF"
-                colors={[colors.primary]}
-              />
-            }
-          />
+      </SafeAreaView>
 
-          {bannerMessage ? (
-            <View style={styles.errorOverlay}>
-              <ErrorBanner
-                message={bannerMessage}
-                onDismiss={() => {
-                  setActionError(null)
-                  setFeedError(null)
-                }}
-              />
-            </View>
-          ) : null}
+      <View style={styles.feedArea} onLayout={handleLayout}>
+        {isLoading ? (
+          <View style={styles.loaderContainer}>
+            <LoadingState message="Loading feed..." />
+          </View>
+        ) : containerHeight > 0 ? (
+          <>
+            <FlatList
+              data={displayedItems}
+              keyExtractor={(entry) => entry.key}
+              renderItem={renderItem}
+              ListEmptyComponent={renderEmpty}
+              ListFooterComponent={renderFooter}
+              pagingEnabled
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              windowSize={3}
+              initialNumToRender={1}
+              viewabilityConfig={viewabilityConfigRef.current}
+              onViewableItemsChanged={onViewableItemsChangedRef.current}
+              onEndReached={loadMore}
+              onEndReachedThreshold={0.5}
+              refreshControl={
+                <RefreshControl
+                  refreshing={isRefreshing}
+                  onRefresh={handleRefresh}
+                  tintColor="#FFFFFF"
+                  colors={[colors.primary]}
+                />
+              }
+            />
 
-          <CommentsSheet
-            visible={isCommentsOpen}
-            project={activeCommentProject}
-            onClose={handleCloseComments}
-            onLoginPress={handleLoginFromComments}
-            onCommentCountChange={handleCommentCountChange}
-          />
-        </>
-      ) : null}
+            {bannerMessage ? (
+              <View style={styles.errorOverlay}>
+                <ErrorBanner
+                  message={bannerMessage}
+                  onDismiss={() => {
+                    setActionError(null)
+                    setFeedError(null)
+                  }}
+                />
+              </View>
+            ) : null}
+
+            <CommentsSheet
+              visible={isCommentsOpen}
+              project={activeCommentProject}
+              onClose={handleCloseComments}
+              onLoginPress={handleLoginFromComments}
+              onCommentCountChange={handleCommentCountChange}
+            />
+          </>
+        ) : null}
+      </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   root: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+  topHeaderSafe: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  topHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 52,
+  },
+  headerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerBrandText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  searchInputRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md,
+    height: 36,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.text,
+    paddingVertical: 0,
+  },
+  feedArea: {
     flex: 1,
     backgroundColor: '#000000',
   },
