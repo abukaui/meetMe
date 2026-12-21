@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import BrandLogo from '../components/BrandLogo'
+import AnnouncementsScreen from '../features/announcements/screens/AnnouncementsScreen'
+import CreateAnnouncementScreen from '../features/announcements/screens/CreateAnnouncementScreen'
 import LoginScreen from '../features/auth/screens/LoginScreen'
 import RegisterScreen from '../features/auth/screens/RegisterScreen'
 import HomeScreen from '../features/home/screens/HomeScreen'
@@ -29,7 +31,9 @@ const TAB_GLYPHS = {
 function MainTabsContent() {
   const { user, isAuthenticated } = useAuth()
   const { unreadCount } = useNotifications()
-  const canCreateProject = isAuthenticated && user?.role === 'developer'
+  const isDeveloper = isAuthenticated && user?.role === 'developer'
+  const isInvestor = isAuthenticated && user?.role === 'investor'
+  const canCreate = isDeveloper || isInvestor
 
   return (
     <Tab.Navigator
@@ -50,6 +54,15 @@ function MainTabsContent() {
           fontWeight: '600',
         },
         tabBarIcon: ({ color, focused }) => {
+          if (route.name === 'Announcements') {
+            return (
+              <Ionicons
+                name={focused ? 'megaphone' : 'megaphone-outline'}
+                size={21}
+                color={color}
+              />
+            )
+          }
           if (route.name === 'Notifications') {
             return (
               <Ionicons
@@ -82,11 +95,20 @@ function MainTabsContent() {
         }}
       />
 
-      {canCreateProject ? (
+      <Tab.Screen
+        name="Announcements"
+        component={AnnouncementsScreen}
+        options={{ title: 'Announcements', tabBarLabel: 'Announcements' }}
+      />
+
+      {canCreate ? (
         <Tab.Screen
           name="Create"
-          component={CreateProjectScreen}
-          options={{ title: 'Create Project', tabBarLabel: 'Create' }}
+          component={isDeveloper ? CreateProjectScreen : CreateAnnouncementScreen}
+          options={{
+            title: isDeveloper ? 'Create Project' : 'New Announcement',
+            tabBarLabel: 'Create',
+          }}
         />
       ) : null}
 

@@ -50,6 +50,9 @@ export const ENDPOINTS = {
     READ_ALL: '/api/notifications/read-all',
     MARK_READ: (id) => `/api/notifications/${id}`,
   },
+  ANNOUNCEMENTS: {
+    BASE: '/api/announcements',
+  },
 }
 
 export const PROJECT_CATEGORIES = [
