@@ -23,8 +23,13 @@ export default function CreateProjectScreen({ navigation }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
   const isSubmittingRef = useRef(false)
+  const uploadedMediaRef = useRef(null)
+  const draftProjectIdRef = useRef(null)
 
   const clearFieldError = (field) => {
+    if (field === 'title' || field === 'description' || field === 'category') {
+      draftProjectIdRef.current = null
+    }
     if (fieldErrors[field]) {
       setFieldErrors((prev) => ({ ...prev, [field]: undefined }))
     }
@@ -54,6 +59,8 @@ export default function CreateProjectScreen({ navigation }) {
         return
       }
 
+      uploadedMediaRef.current = null
+      draftProjectIdRef.current = null
       setVideoAsset(result.assets[0])
       clearFieldError('video')
     } catch (error) {
@@ -76,29 +83,51 @@ export default function CreateProjectScreen({ navigation }) {
       return
     }
 
+    if (videoAsset?.fileSize && videoAsset.fileSize > 100 * 1024 * 1024) {
+      setSubmitError('Video is too large (max 100 MB). Please pick a smaller clip.')
+      return
+    }
+
     setFieldErrors({})
     setSubmitError(null)
     isSubmittingRef.current = true
     setIsSubmitting(true)
 
+    let currentStep = 'Uploading video'
+
     try {
-      setStatusMessage('Uploading demo video...')
-      const videoUrl = await uploadService.uploadVideo(videoAsset.uri)
+      let media = uploadedMediaRef.current
+      if (!media || media.videoUri !== videoAsset.uri) {
+        currentStep = 'Uploading video'
+        const videoUrl = await uploadService.uploadVideo(videoAsset, (msg) => {
+          setStatusMessage(msg)
+        })
+        const thumbnailUrl = videoUrl.replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg$1')
+        media = { videoUri: videoAsset.uri, videoUrl, thumbnailUrl }
+        uploadedMediaRef.current = media
+      }
 
-      const thumbnailUrl = videoUrl.replace(/\.mp4(\?.*)?$/i, '.jpg$1')
+      let projectId = draftProjectIdRef.current
+      if (!projectId) {
+        currentStep = 'Creating project'
+        setStatusMessage('Creating project...')
+        const project = await projectService.createProject({
+          title: title.trim(),
+          description: description.trim(),
+          videoUrl: media.videoUrl,
+          thumbnailUrl: media.thumbnailUrl,
+          category,
+        })
+        projectId = project.id
+        draftProjectIdRef.current = projectId
+      }
 
-      setStatusMessage('Creating project...')
-      const project = await projectService.createProject({
-        title: title.trim(),
-        description: description.trim(),
-        videoUrl,
-        thumbnailUrl,
-        category,
-      })
-
+      currentStep = 'Publishing project'
       setStatusMessage('Publishing project...')
-      await projectService.publishProject(project.id)
+      await projectService.publishProject(projectId)
 
+      uploadedMediaRef.current = null
+      draftProjectIdRef.current = null
       setTitle('')
       setDescription('')
       setCategory('other')
@@ -107,7 +136,9 @@ export default function CreateProjectScreen({ navigation }) {
 
       navigation.navigate('Feed', { refreshAt: Date.now() })
     } catch (error) {
-      setSubmitError(getErrorMessage(error, 'Failed to publish project.'))
+      const stepLabel = error?.step || currentStep
+      const detail = getErrorMessage(error, 'Failed to publish project.')
+      setSubmitError(`${stepLabel}: ${detail}`)
     } finally {
       isSubmittingRef.current = false
       setIsSubmitting(false)

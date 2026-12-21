@@ -17,7 +17,7 @@ const getDefaultBaseUrl = () => {
 
 export const API_BASE_URL = getDefaultBaseUrl()
 
-export const API_TIMEOUT_MS = 15000
+export const API_TIMEOUT_MS = 60000
 
 export const TOKEN_STORAGE_KEY = 'meetme_auth_token'
 
