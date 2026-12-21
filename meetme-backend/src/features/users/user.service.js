@@ -16,6 +16,11 @@ const getUserProfile = async (targetUserId, currentUserId = null) => {
     profile = await userRepo.findInvestorProfile(targetUserId)
   }
 
+  if (targetUserId !== currentUserId) {
+    const { email, is_active, ...publicUser } = user
+    return { ...publicUser, profile }
+  }
+
   return { ...user, profile }
 }
 
