@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -14,10 +14,14 @@ import LoadingState from '../../../components/LoadingState'
 import useAuth from '../../../hooks/useAuth'
 import { colors, radius, spacing, typography } from '../../../theme'
 import { getErrorMessage } from '../../../utils/error'
+import AnnouncementBanner from '../../announcements/components/AnnouncementBanner'
+import announcementService from '../../announcements/services/announcementService'
 import CommentsSheet from '../components/CommentsSheet'
 import FeedVideoItem from '../components/FeedVideoItem'
 import feedService from '../services/feedService'
 import interactionService from '../services/interactionService'
+
+const ANNOUNCEMENT_INTERVAL = 4
 
 export default function HomeScreen({ route }) {
   const navigation = useNavigation()
@@ -25,6 +29,7 @@ export default function HomeScreen({ route }) {
   const refreshAt = route?.params?.refreshAt
 
   const [projects, setProjects] = useState([])
+  const [announcements, setAnnouncements] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
   const [hasMore, setHasMore] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -46,6 +51,16 @@ export default function HomeScreen({ route }) {
       setActiveIndex(viewableItems[0].index)
     }
   })
+
+  const loadAnnouncements = useCallback(async () => {
+    try {
+      const list = await announcementService.fetchAnnouncements()
+      setAnnouncements(list)
+    } catch {
+      // Silently ignore announcement failures so the video feed is never blocked.
+      setAnnouncements([])
+    }
+  }, [])
 
   const loadFeed = useCallback(async ({ refreshing = false } = {}) => {
     if (refreshing) {
@@ -69,6 +84,11 @@ export default function HomeScreen({ route }) {
       setIsRefreshing(false)
     }
   }, [])
+
+  const handleRefresh = useCallback(() => {
+    loadFeed({ refreshing: true })
+    loadAnnouncements()
+  }, [loadFeed, loadAnnouncements])
 
   const loadMore = useCallback(async () => {
     if (!hasMore || !nextCursor || isLoading || isRefreshing || isLoadingMoreRef.current) {
@@ -96,8 +116,41 @@ export default function HomeScreen({ route }) {
   }, [hasMore, nextCursor, isLoading, isRefreshing])
 
   useEffect(() => {
+    loadAnnouncements()
+  }, [loadAnnouncements])
+
+  useEffect(() => {
     loadFeed()
   }, [loadFeed, isAuthenticated, refreshAt])
+
+  const displayedItems = useMemo(() => {
+    const items = []
+    let announcementIdx = 0
+
+    for (let i = 0; i < projects.length; i++) {
+      const project = projects[i]
+      items.push({
+        type: 'video',
+        key: project.id,
+        data: project,
+      })
+
+      if (
+        (i + 1) % ANNOUNCEMENT_INTERVAL === 0 &&
+        announcementIdx < announcements.length
+      ) {
+        const announcement = announcements[announcementIdx]
+        items.push({
+          type: 'announcement',
+          key: `ann-${announcement.id}`,
+          data: announcement,
+        })
+        announcementIdx++
+      }
+    }
+
+    return items
+  }, [projects, announcements])
 
   const handleLayout = useCallback((event) => {
     const nextHeight = Math.round(event.nativeEvent.layout.height)
@@ -191,16 +244,28 @@ export default function HomeScreen({ route }) {
     : null
 
   const renderItem = useCallback(
-    ({ item, index }) => (
-      <FeedVideoItem
-        item={item}
-        height={containerHeight}
-        isActive={index === activeIndex && !isCommentsOpen}
-        isOwnProject={Boolean(user && item.developer_id === user.id)}
-        onToggleLike={handleToggleLike}
-        onOpenComments={handleOpenComments}
-      />
-    ),
+    ({ item: entry, index }) => {
+      if (entry.type === 'announcement') {
+        return (
+          <AnnouncementBanner
+            item={entry.data}
+            height={containerHeight}
+          />
+        )
+      }
+
+      const project = entry.data
+      return (
+        <FeedVideoItem
+          item={project}
+          height={containerHeight}
+          isActive={index === activeIndex && !isCommentsOpen}
+          isOwnProject={Boolean(user && project.developer_id === user.id)}
+          onToggleLike={handleToggleLike}
+          onOpenComments={handleOpenComments}
+        />
+      )
+    },
     [containerHeight, activeIndex, isCommentsOpen, user, handleToggleLike, handleOpenComments]
   )
 
@@ -256,8 +321,8 @@ export default function HomeScreen({ route }) {
       ) : containerHeight > 0 ? (
         <>
           <FlatList
-            data={projects}
-            keyExtractor={(item) => item.id}
+            data={displayedItems}
+            keyExtractor={(entry) => entry.key}
             renderItem={renderItem}
             ListEmptyComponent={renderEmpty}
             ListFooterComponent={renderFooter}
@@ -272,7 +337,7 @@ export default function HomeScreen({ route }) {
             refreshControl={
               <RefreshControl
                 refreshing={isRefreshing}
-                onRefresh={() => loadFeed({ refreshing: true })}
+                onRefresh={handleRefresh}
                 tintColor="#FFFFFF"
                 colors={[colors.primary]}
               />
