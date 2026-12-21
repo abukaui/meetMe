@@ -8,6 +8,8 @@ import CreateAnnouncementScreen from '../features/announcements/screens/CreateAn
 import LoginScreen from '../features/auth/screens/LoginScreen'
 import RegisterScreen from '../features/auth/screens/RegisterScreen'
 import HomeScreen from '../features/home/screens/HomeScreen'
+import ChatScreen from '../features/messages/screens/ChatScreen'
+import ConversationsScreen from '../features/messages/screens/ConversationsScreen'
 import {
   NotificationsProvider,
   useNotifications,
@@ -72,6 +74,15 @@ function MainTabsContent() {
               />
             )
           }
+          if (route.name === 'Messages') {
+            return (
+              <Ionicons
+                name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
+                size={22}
+                color={color}
+              />
+            )
+          }
           if (route.name === 'Profile') {
             return (
               <Ionicons
@@ -129,6 +140,14 @@ function MainTabsContent() {
         />
       ) : null}
 
+      {isAuthenticated ? (
+        <Tab.Screen
+          name="Messages"
+          component={ConversationsScreen}
+          options={{ title: 'Messages', tabBarLabel: 'Messages' }}
+        />
+      ) : null}
+
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
@@ -182,6 +201,22 @@ export default function AppNavigator() {
             headerTitleStyle: { fontWeight: '700', color: colors.text },
             headerShadowVisible: false,
           }}
+        />
+      ) : null}
+
+      {isAuthenticated ? (
+        <Stack.Screen
+          name="Chat"
+          component={ChatScreen}
+          options={({ route }) => ({
+            headerShown: true,
+            title: route?.params?.otherUsername
+              ? `@${route.params.otherUsername}`
+              : 'Chat',
+            headerStyle: { backgroundColor: colors.surface },
+            headerTitleStyle: { fontWeight: '700', color: colors.text },
+            headerShadowVisible: false,
+          })}
         />
       ) : null}
 

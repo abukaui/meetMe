@@ -56,6 +56,10 @@ export const ENDPOINTS = {
     BASE: '/api/announcements',
     BY_INVESTOR: (userId) => `/api/announcements/investor/${userId}`,
   },
+  MESSAGES: {
+    CONVERSATIONS: '/api/messages/conversations',
+    BY_ID: (id) => `/api/messages/conversations/${id}`,
+  },
 }
 
 export const PROJECT_CATEGORIES = [

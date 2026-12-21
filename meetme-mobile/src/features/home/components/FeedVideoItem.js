@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ActivityIndicator,
+  Alert,
   Image,
   PanResponder,
   Pressable,
@@ -10,7 +12,10 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useIsFocused, useNavigation } from '@react-navigation/native'
 import { useVideoPlayer, VideoView } from 'expo-video'
+import useAuth from '../../../hooks/useAuth'
 import { colors, radius, spacing } from '../../../theme'
+import { getErrorMessage } from '../../../utils/error'
+import messageService from '../../messages/services/messageService'
 
 const SEEK_STEP_SECONDS = 5
 
@@ -34,7 +39,9 @@ export default function FeedVideoItem({
 }) {
   const isFocused = useIsFocused()
   const navigation = useNavigation()
+  const { isAuthenticated } = useAuth()
   const [isUserPaused, setIsUserPaused] = useState(false)
+  const [isStartingChat, setIsStartingChat] = useState(false)
   const [hasFirstFrame, setHasFirstFrame] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -206,6 +213,28 @@ export default function FeedVideoItem({
     navigation.navigate('DeveloperCard', { userId: item.developer_id })
   }
 
+  const handleMessageDeveloper = async () => {
+    if (!isAuthenticated) {
+      navigation.navigate('Login')
+      return
+    }
+    if (!item?.developer_id || isOwnProject || isStartingChat) return
+
+    setIsStartingChat(true)
+    try {
+      const conversationId = await messageService.startConversation(item.developer_id)
+      navigation.navigate('Chat', {
+        conversationId,
+        otherUsername: item.username,
+        otherUserId: item.developer_id,
+      })
+    } catch (error) {
+      Alert.alert('Message', getErrorMessage(error, 'Could not start conversation.'))
+    } finally {
+      setIsStartingChat(false)
+    }
+  }
+
   const authorInitial = (item?.full_name || item?.username || 'D').charAt(0).toUpperCase()
   const displayedTime = isScrubbing ? scrubTime : currentTime
   const progressRatio = duration > 0 ? Math.max(0, Math.min(1, displayedTime / duration)) : 0
@@ -283,6 +312,24 @@ export default function FeedVideoItem({
           <Ionicons name="chatbubble-outline" size={30} color="#FFFFFF" />
           <Text style={styles.reactionCount}>{commentCount}</Text>
         </Pressable>
+
+        {!isOwnProject ? (
+          <Pressable
+            onPress={handleMessageDeveloper}
+            disabled={isStartingChat}
+            hitSlop={10}
+            style={styles.reactionButton}
+            accessibilityRole="button"
+            accessibilityLabel={`Message ${item?.username || 'developer'}`}
+          >
+            {isStartingChat ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Ionicons name="chatbubble-ellipses-outline" size={28} color="#FFFFFF" />
+            )}
+            <Text style={styles.reactionCount}>Msg</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.scrim} pointerEvents="box-none">
