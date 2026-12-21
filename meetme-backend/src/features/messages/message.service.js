@@ -76,6 +76,7 @@ const sendMessage = async (userId, conversationId, content) => {
     if (otherParticipant) {
       await notificationHelper.notifyMessage(
         otherParticipant.user_id,
+        userId,
         conversationId
       ).catch(() => {})
     }

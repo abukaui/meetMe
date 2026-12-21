@@ -58,10 +58,19 @@ const getUnreadCount = async (userId) => {
   return result.rows[0].count
 }
 
+const findUsernameById = async (userId) => {
+  const result = await pool.query(
+    'SELECT username FROM users WHERE id = $1',
+    [userId]
+  )
+  return result.rows[0]?.username || null
+}
+
 export default {
   createNotification,
   getUserNotifications,
   markAsRead,
   markAllAsRead,
-  getUnreadCount
+  getUnreadCount,
+  findUsernameById
 }
