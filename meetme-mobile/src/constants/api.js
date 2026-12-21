@@ -44,6 +44,12 @@ export const ENDPOINTS = {
     COMMENTS: (projectId) => `/api/interactions/comment/${projectId}`,
     DELETE_COMMENT: (commentId) => `/api/interactions/comment/${commentId}`,
   },
+  NOTIFICATIONS: {
+    LIST: '/api/notifications',
+    UNREAD_COUNT: '/api/notifications/unread-count',
+    READ_ALL: '/api/notifications/read-all',
+    MARK_READ: (id) => `/api/notifications/${id}`,
+  },
 }
 
 export const PROJECT_CATEGORIES = [

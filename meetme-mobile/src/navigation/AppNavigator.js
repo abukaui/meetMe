@@ -1,11 +1,17 @@
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import BrandLogo from '../components/BrandLogo'
 import LoginScreen from '../features/auth/screens/LoginScreen'
 import RegisterScreen from '../features/auth/screens/RegisterScreen'
 import HomeScreen from '../features/home/screens/HomeScreen'
+import {
+  NotificationsProvider,
+  useNotifications,
+} from '../features/notifications/context/NotificationsContext'
+import NotificationsScreen from '../features/notifications/screens/NotificationsScreen'
 import ProfileScreen from '../features/profile/screens/ProfileScreen'
 import CreateProjectScreen from '../features/projects/screens/CreateProjectScreen'
 import useAuth from '../hooks/useAuth'
@@ -20,8 +26,9 @@ const TAB_GLYPHS = {
   Profile: '●',
 }
 
-function MainTabs() {
+function MainTabsContent() {
   const { user, isAuthenticated } = useAuth()
+  const { unreadCount } = useNotifications()
   const canCreateProject = isAuthenticated && user?.role === 'developer'
 
   return (
@@ -42,11 +49,22 @@ function MainTabs() {
           fontSize: 12,
           fontWeight: '600',
         },
-        tabBarIcon: ({ color }) => (
-          <Text style={[styles.tabIcon, { color }]}>
-            {TAB_GLYPHS[route.name] || '•'}
-          </Text>
-        ),
+        tabBarIcon: ({ color, focused }) => {
+          if (route.name === 'Notifications') {
+            return (
+              <Ionicons
+                name={focused ? 'notifications' : 'notifications-outline'}
+                size={22}
+                color={color}
+              />
+            )
+          }
+          return (
+            <Text style={[styles.tabIcon, { color }]}>
+              {TAB_GLYPHS[route.name] || '•'}
+            </Text>
+          )
+        },
       })}
     >
       <Tab.Screen
@@ -72,12 +90,33 @@ function MainTabs() {
         />
       ) : null}
 
+      {isAuthenticated ? (
+        <Tab.Screen
+          name="Notifications"
+          component={NotificationsScreen}
+          options={{
+            title: 'Notifications',
+            tabBarLabel: 'Notifications',
+            tabBarBadge:
+              unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : undefined,
+          }}
+        />
+      ) : null}
+
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
         options={{ title: 'Profile', tabBarLabel: 'Profile' }}
       />
     </Tab.Navigator>
+  )
+}
+
+function MainTabs() {
+  return (
+    <NotificationsProvider>
+      <MainTabsContent />
+    </NotificationsProvider>
   )
 }
 
