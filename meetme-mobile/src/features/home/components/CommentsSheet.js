@@ -41,39 +41,51 @@ export default function CommentsSheet({
   const [deletingId, setDeletingId] = useState(null)
   const [androidKeyboardOffset, setAndroidKeyboardOffset] = useState(0)
 
-  const baseHeightRef = useRef(0)
-  const currentHeightRef = useRef(0)
-  const isKeyboardVisibleRef = useRef(false)
+  const rootRef = useRef(null)
+  const settleTimerRef = useRef(null)
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined
 
-    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
-      isKeyboardVisibleRef.current = true
+    const updateOffset = (event) => {
       const kbHeight = event?.endCoordinates?.height || 0
-      requestAnimationFrame(() => {
-        const shrink =
-          baseHeightRef.current > 0 && currentHeightRef.current > 0
-            ? baseHeightRef.current - currentHeightRef.current
-            : 0
-        if (shrink > kbHeight * 0.4) {
+      const kbTop = event?.endCoordinates?.screenY || 0
+
+      if (!rootRef.current?.measureInWindow) {
+        setAndroidKeyboardOffset(Math.max(0, kbHeight))
+        return
+      }
+
+      rootRef.current.measureInWindow((_x, y, _w, h) => {
+        const rootBottom = y + h
+        const overlap = kbTop > 0 ? Math.ceil(rootBottom - kbTop) : 0
+        if (overlap > 0) {
+          setAndroidKeyboardOffset(overlap)
+        } else if (kbTop <= 0 && kbHeight > 0) {
+          setAndroidKeyboardOffset(kbHeight)
+        } else if (kbHeight > 0 && h > kbHeight * 1.5) {
           setAndroidKeyboardOffset(0)
-        } else {
-          setAndroidKeyboardOffset(Math.max(0, kbHeight - insets.bottom))
         }
       })
+    }
+
+    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
+      updateOffset(event)
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = setTimeout(() => updateOffset(event), 120)
     })
 
     const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      isKeyboardVisibleRef.current = false
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
       setAndroidKeyboardOffset(0)
     })
 
     return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
       showSub.remove()
       hideSub.remove()
     }
-  }, [insets.bottom])
+  }, [])
 
   const loadComments = useCallback(async () => {
     if (!projectId) return
@@ -210,19 +222,14 @@ export default function CommentsSheet({
       onRequestClose={onClose}
     >
       <View
+        ref={rootRef}
+        collapsable={false}
         style={[
           styles.backdrop,
-          Platform.OS === 'android' && androidKeyboardOffset > 0
-            ? { paddingBottom: androidKeyboardOffset }
+          Platform.OS === 'android'
+            ? { paddingBottom: Math.max(insets.bottom, androidKeyboardOffset) }
             : null,
         ]}
-        onLayout={(event) => {
-          const nextHeight = event.nativeEvent.layout.height
-          currentHeightRef.current = nextHeight
-          if (!isKeyboardVisibleRef.current && nextHeight > baseHeightRef.current) {
-            baseHeightRef.current = nextHeight
-          }
-        }}
       >
         <Pressable style={styles.backdropTouch} onPress={onClose} />
 
@@ -230,7 +237,10 @@ export default function CommentsSheet({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.keyboardContainer}
         >
-          <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <SafeAreaView
+            edges={Platform.OS === 'ios' ? ['bottom'] : []}
+            style={styles.sheet}
+          >
             <View style={styles.handle} />
 
             <View style={styles.header}>

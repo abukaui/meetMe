@@ -44,42 +44,54 @@ export default function ChatScreen({ route }) {
   const [androidKeyboardOffset, setAndroidKeyboardOffset] = useState(0)
 
   const listRef = useRef(null)
+  const rootRef = useRef(null)
   const prevCountRef = useRef(0)
   const isSendingRef = useRef(false)
-  const baseHeightRef = useRef(0)
-  const currentHeightRef = useRef(0)
-  const isKeyboardVisibleRef = useRef(false)
+  const settleTimerRef = useRef(null)
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined
 
-    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
-      isKeyboardVisibleRef.current = true
+    const updateOffset = (event) => {
       const kbHeight = event?.endCoordinates?.height || 0
-      requestAnimationFrame(() => {
-        const shrink =
-          baseHeightRef.current > 0 && currentHeightRef.current > 0
-            ? baseHeightRef.current - currentHeightRef.current
-            : 0
-        if (shrink > kbHeight * 0.4) {
+      const kbTop = event?.endCoordinates?.screenY || 0
+
+      if (!rootRef.current?.measureInWindow) {
+        setAndroidKeyboardOffset(Math.max(0, kbHeight))
+        return
+      }
+
+      rootRef.current.measureInWindow((_x, y, _w, h) => {
+        const rootBottom = y + h
+        const overlap = kbTop > 0 ? Math.ceil(rootBottom - kbTop) : 0
+        if (overlap > 0) {
+          setAndroidKeyboardOffset(overlap)
+        } else if (kbTop <= 0 && kbHeight > 0) {
+          setAndroidKeyboardOffset(kbHeight)
+        } else if (kbHeight > 0 && h > kbHeight * 1.5) {
           setAndroidKeyboardOffset(0)
-        } else {
-          setAndroidKeyboardOffset(Math.max(0, kbHeight - insets.bottom))
         }
         listRef.current?.scrollToEnd({ animated: true })
       })
+    }
+
+    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
+      updateOffset(event)
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = setTimeout(() => updateOffset(event), 120)
     })
 
     const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      isKeyboardVisibleRef.current = false
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
       setAndroidKeyboardOffset(0)
     })
 
     return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
       showSub.remove()
       hideSub.remove()
     }
-  }, [insets.bottom])
+  }, [])
 
   const fetchMessages = useCallback(
     async ({ silent = false } = {}) => {
@@ -206,28 +218,26 @@ export default function ChatScreen({ route }) {
     )
   }
 
+  const bottomPadding =
+    Platform.OS === 'android'
+      ? Math.max(insets.bottom, androidKeyboardOffset)
+      : 0
+
   return (
-    <SafeAreaView
-      edges={['bottom']}
+    <View
+      ref={rootRef}
+      collapsable={false}
       style={[
         styles.root,
-        Platform.OS === 'android' && androidKeyboardOffset > 0
-          ? { paddingBottom: androidKeyboardOffset }
-          : null,
+        Platform.OS === 'android' ? { paddingBottom: bottomPadding } : null,
       ]}
-      onLayout={(event) => {
-        const nextHeight = event.nativeEvent.layout.height
-        currentHeightRef.current = nextHeight
-        if (!isKeyboardVisibleRef.current && nextHeight > baseHeightRef.current) {
-          baseHeightRef.current = nextHeight
-        }
-      }}
     >
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-      >
+      <SafeAreaView edges={Platform.OS === 'ios' ? ['bottom'] : []} style={styles.flex}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        >
         {sendError ? (
           <View style={styles.bannerWrap}>
             <ErrorBanner message={sendError} onDismiss={() => setSendError(null)} />
@@ -297,7 +307,8 @@ export default function ChatScreen({ route }) {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   )
 }
 
